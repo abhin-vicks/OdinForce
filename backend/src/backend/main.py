@@ -8,11 +8,16 @@ from backend.config import get_settings
 from backend.db.postgres import (
     check_postgres_connection,
     create_postgres_engine,
+    create_session_factory,
 )
 from backend.db.qdrant import (
     check_qdrant_connection,
     create_qdrant_client,
 )
+from backend.api.universes import router as universes_router
+from backend.api.documents import router as documents_router
+from backend.api.sources import router as sources_router
+from backend.api.ingestion_jobs import router as ingestion_jobs_router
 
 
 settings = get_settings()
@@ -22,9 +27,11 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     # Create database clients during application startup
     postgres_engine = create_postgres_engine(settings)
+    postgres_session_factory = create_session_factory(postgres_engine)
     qdrant_client = create_qdrant_client(settings)
 
     app.state.postgres_engine = postgres_engine
+    app.state.postgres_session_factory = postgres_session_factory
     app.state.qdrant_client = qdrant_client
 
     try:
@@ -38,10 +45,26 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="AI-powered Support Intelligence Platform",
+    description="Marvel + DC Universe Intelligence Platform",
     lifespan=lifespan,
 )
 
+app.include_router(
+    universes_router,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(
+    documents_router,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(
+    ingestion_jobs_router,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(sources_router, prefix=settings.API_PREFIX)
 
 @app.get("/health")
 async def health_check():
