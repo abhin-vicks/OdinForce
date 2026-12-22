@@ -13,6 +13,10 @@ from backend.services.ingestion_jobs import transition_ingestion_job
 
 logger = logging.getLogger(__name__)
 
+MAX_ATTEMPTS = 3
+
+def should_retry(attempt_count: int) -> bool:
+    return attempt_count < MAX_ATTEMPTS
 
 async def process_job(
     job_id: UUID,
@@ -53,11 +57,18 @@ async def process_job(
             job = await session.get(IngestionJob, job_id)
 
             if job is not None:
-                transition_ingestion_job(
-                    job,
-                    IngestionJobStatus.FAILED,
-                    error_message=str(exc),
-                )
+                if not should_retry(job.attempt_count):
+                    transition_ingestion_job(
+                        job,
+                        IngestionJobStatus.FAILED,
+                        error_message=str(exc),
+                    )
+                else:
+                    transition_ingestion_job(
+                        job,
+                        IngestionJobStatus.PENDING,
+                        error_message=str(exc),
+                    )
 
                 await session.commit()
 

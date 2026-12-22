@@ -10,6 +10,7 @@ from backend.services.ingestion_jobs import (
     transition_ingestion_job,
 )
 
+from backend.worker.processor import should_retry
 
 class TestIngestionJobTransitions(unittest.TestCase):
 
@@ -90,6 +91,73 @@ class TestIngestionJobTransitions(unittest.TestCase):
         with self.assertRaises(ValueError):
             transition_ingestion_job(job, IngestionJobStatus.RUNNING)
 
+    def test_retry_increments_attempt_count(self):
+        job = self.create_job()
+
+        transition_ingestion_job(job, IngestionJobStatus.RUNNING)
+
+        self.assertEqual(job.attempt_count, 1)
+        self.assertIsNotNone(job.heartbeat_at)
+
+        transition_ingestion_job(
+            job,
+            IngestionJobStatus.PENDING,
+        )
+
+        self.assertEqual(job.attempt_count, 1)
+        self.assertIsNone(job.heartbeat_at)
+
+        transition_ingestion_job(job, IngestionJobStatus.RUNNING)
+
+        self.assertEqual(job.attempt_count, 2)
+        self.assertIsNotNone(job.heartbeat_at)
+
+    def test_retry_clears_previous_error(self):
+        job = self.create_job()
+
+        transition_ingestion_job(job, IngestionJobStatus.RUNNING)
+        job.error_message = "Temporary network error"
+
+        transition_ingestion_job(
+            job,
+            IngestionJobStatus.PENDING,
+        )
+        transition_ingestion_job(
+            job,
+            IngestionJobStatus.RUNNING,
+        )
+
+        self.assertIsNone(job.error_message)
+
+    def test_retry_preserves_error_message(self):
+        job = self.create_job()
+
+        transition_ingestion_job(job, IngestionJobStatus.RUNNING)
+
+        transition_ingestion_job(
+            job,
+            IngestionJobStatus.PENDING,
+            error_message="Temporary network error",
+        )
+
+        self.assertEqual(
+            job.error_message,
+            "Temporary network error",
+        )
+
+class TestRetryPolicy(unittest.TestCase):
+
+    def test_first_attempt_can_retry(self):
+        self.assertTrue(should_retry(1))
+
+    def test_second_attempt_can_retry(self):
+        self.assertTrue(should_retry(2))
+
+    def test_maximum_attempt_cannot_retry(self):
+        self.assertFalse(should_retry(3))
+
+    def test_attempts_above_maximum_cannot_retry(self):
+        self.assertFalse(should_retry(4))
 
 if __name__ == "__main__":
     unittest.main()
