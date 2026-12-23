@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
-from backend.worker.jobs import claim_next_job
+from backend.worker.jobs import claim_next_job, recover_stale_jobs
 from backend.worker.processor import process_job
 
 
@@ -27,6 +27,13 @@ async def claim_job(
 
         return job.id
 
+async def recover_jobs(session_factory):
+    async with session_factory() as session:
+        recovered_count = await recover_stale_jobs(session)
+        await session.commit()
+
+    if recovered_count:
+        logger.warning("Recovered %s stale ingestion jobs.", recovered_count)
 
 async def run_worker(
     session_factory: async_sessionmaker[AsyncSession],
@@ -35,6 +42,7 @@ async def run_worker(
 
     while True:
         try:
+            await recover_jobs(session_factory)
             job_id = await claim_job(session_factory)
 
             if job_id is None:

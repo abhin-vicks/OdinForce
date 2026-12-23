@@ -1,13 +1,14 @@
 
-from sqlalchemy import select
+from sqlalchemy import select, update, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from backend.models.ingestion_job import (
     IngestionJob,
     IngestionJobStatus,
 )
 from backend.services.ingestion_jobs import transition_ingestion_job
-
 
 async def claim_next_job(
     session: AsyncSession,
@@ -34,3 +35,80 @@ async def claim_next_job(
     )
 
     return job
+
+async def refresh_job_heartbeat(
+    session: AsyncSession,
+    job_id: UUID,
+) -> bool:
+    statement = (
+        update(IngestionJob)
+        .where(
+            IngestionJob.id == job_id,
+            IngestionJob.status == IngestionJobStatus.RUNNING.value,
+        )
+        .values(
+            heartbeat_at=datetime.now(timezone.utc),
+        )
+        .returning(IngestionJob.id)
+    )
+
+    result = await session.execute(statement)
+
+    return result.scalar_one_or_none() is not None
+
+STALE_JOB_THRESHOLD_SECONDS = 120
+MAX_ATTEMPTS = 3
+
+async def find_stale_jobs(
+    session: AsyncSession,
+) -> list[IngestionJob]:
+    cutoff_time = datetime.now(timezone.utc) - timedelta(
+        seconds=STALE_JOB_THRESHOLD_SECONDS
+    )
+
+    statement = (
+        select(IngestionJob)
+        .where(
+            IngestionJob.status == IngestionJobStatus.RUNNING.value,
+            or_(
+                IngestionJob.heartbeat_at < cutoff_time,
+                and_(
+                    IngestionJob.heartbeat_at.is_(None),
+                    IngestionJob.started_at < cutoff_time,
+                ),
+            ),
+        )
+        .order_by(IngestionJob.heartbeat_at.asc())
+        .with_for_update(skip_locked=True)
+    )
+
+    result = await session.execute(statement)
+
+    return list(result.scalars().all())
+
+async def recover_stale_jobs(session: AsyncSession) -> int:
+    stale_jobs = await find_stale_jobs(session)
+
+    recovered_count = 0
+
+    for job in stale_jobs:
+        if job.attempt_count >= MAX_ATTEMPTS:
+            transition_ingestion_job(
+                job,
+                IngestionJobStatus.FAILED,
+                error_message=(
+                    "Worker heartbeat expired. Maximum attempts exhausted."
+                ),
+            )
+        else:
+            transition_ingestion_job(
+                job,
+                IngestionJobStatus.PENDING,
+                error_message=(
+                    "Worker heartbeat expired. Job will be retried."
+                ),
+            )
+
+        recovered_count += 1
+
+    return recovered_count
