@@ -10,10 +10,13 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.3",
+    "litellm>=1.115.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "qdrant-client>=1.15,<1.16",
+    "sentence-transformers>=6.3.0",
     "sqlalchemy[asyncio]>=2.1.10",
+    "torch>=2.16.0",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -23,3 +26,11 @@ backend = "backend:main"
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

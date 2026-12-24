@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     QDRANT_PORT: int = 6333
     QDRANT_API_KEY: str
 
+    # Ollama (LLM generation)
+    OLLAMA_BASE_URL: str
+    OLLAMA_CHAT_MODEL: str = "qwen3:4b"
+
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",
