@@ -1,16 +1,20 @@
 
-import logging
 import asyncio
+import logging
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
+from qdrant_client import AsyncQdrantClient
 
 from backend.models.ingestion_job import (
     IngestionJob,
     IngestionJobStatus,
 )
+from backend.models.source import Source
 from backend.services.ingestion_jobs import transition_ingestion_job
+from backend.services.source_ingestion import ingest_source
+from backend.ingestion.embeddings import EmbeddingService
 from backend.worker.jobs import refresh_job_heartbeat, MAX_ATTEMPTS
 
 
@@ -18,8 +22,10 @@ logger = logging.getLogger(__name__)
 
 HEARTBEAT_INTERVAL_SECONDS = 30
 
+
 def should_retry(attempt_count: int) -> bool:
     return attempt_count < MAX_ATTEMPTS
+
 
 async def heartbeat_job(
     job_id: UUID,
@@ -29,11 +35,7 @@ async def heartbeat_job(
         await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
 
         async with session_factory() as session:
-            is_alive = await refresh_job_heartbeat(
-                session,
-                job_id,
-            )
-
+            is_alive = await refresh_job_heartbeat(session, job_id)
             await session.commit()
 
         if not is_alive:
@@ -43,15 +45,52 @@ async def heartbeat_job(
             )
             return
 
-async def execute_job(job_id: UUID) -> None:
-    """
-    Execute the actual ingestion pipeline.
 
-    This is a placeholder until document ingestion is implemented.
+async def execute_job(
+    job_id: UUID,
+    session_factory: async_sessionmaker[AsyncSession],
+    qdrant: AsyncQdrantClient,
+    embedding_service: EmbeddingService,
+) -> list[dict]:
     """
-    logger.info("Executing ingestion for job %s", job_id)
+    Load the source associated with an ingestion job
+    and ingest all its documents.
+    """
 
-    # Actual ingestion pipeline will be implemented here.
+    async with session_factory() as session:
+        job = await session.get(IngestionJob, job_id)
+
+        if job is None:
+            raise ValueError(f"Ingestion job not found: {job_id}")
+
+        source = await session.get(Source, job.source_id)
+
+        if source is None:
+            raise ValueError(
+                f"Source not found for ingestion job: {job_id}"
+            )
+
+        logger.info(
+            "Starting ingestion job %s for source %s",
+            job_id,
+            source.name,
+        )
+
+        results = await ingest_source(
+            db=session,
+            qdrant=qdrant,
+            source=source,
+            embedding_service=embedding_service,
+        )
+
+        logger.info(
+            "Ingestion job %s processed %s documents.",
+            job_id,
+            len(results),
+        )
+
+        return results
+
 
 async def get_owned_running_job(
     session: AsyncSession,
@@ -72,9 +111,12 @@ async def get_owned_running_job(
     result = await session.execute(statement)
     return result.scalar_one_or_none()
 
+
 async def process_job(
     job_id: UUID,
     session_factory: async_sessionmaker[AsyncSession],
+    qdrant: AsyncQdrantClient,
+    embedding_service: EmbeddingService,
 ) -> None:
     async with session_factory() as session:
         job = await session.get(IngestionJob, job_id)
@@ -93,24 +135,19 @@ async def process_job(
 
         current_attempt = job.attempt_count
 
-        try:
-            logger.info("Processing ingestion job: %s", job_id)
+    heartbeat_task = asyncio.create_task(
+        heartbeat_job(job_id, session_factory)
+    )
 
-            heartbeat_task = asyncio.create_task(
-                heartbeat_job(job_id, session_factory)
-            )
+    try:
+        await execute_job(
+            job_id=job_id,
+            session_factory=session_factory,
+            qdrant=qdrant,
+            embedding_service=embedding_service,
+        )
 
-            try:
-                await execute_job(job_id)
-
-            finally:
-                heartbeat_task.cancel()
-
-                try:
-                    await heartbeat_task
-                except asyncio.CancelledError:
-                    pass
-
+        async with session_factory() as session:
             owned_job = await get_owned_running_job(
                 session,
                 job_id,
@@ -119,19 +156,23 @@ async def process_job(
 
             if owned_job is None:
                 logger.warning(
-                    "Job %s attempt %s lost ownership. Skipping completion.",
+                    "Job %s attempt %s lost ownership. "
+                    "Skipping completion.",
                     job_id,
                     current_attempt,
                 )
                 return
 
-            transition_ingestion_job(owned_job, IngestionJobStatus.COMPLETED)
+            transition_ingestion_job(
+                owned_job,
+                IngestionJobStatus.COMPLETED,
+            )
             await session.commit()
-            logger.info("Job %s completed.", job_id)
 
-        except Exception as exc:
-            await session.rollback()
+        logger.info("Job %s completed.", job_id)
 
+    except Exception as exc:
+        async with session_factory() as session:
             owned_job = await get_owned_running_job(
                 session,
                 job_id,
@@ -140,8 +181,7 @@ async def process_job(
 
             if owned_job is None:
                 logger.warning(
-                    "Job %s attempt %s lost ownership after failure. "
-                    "Skipping failure handling.",
+                    "Job %s attempt %s lost ownership after failure.",
                     job_id,
                     current_attempt,
                 )
@@ -161,4 +201,13 @@ async def process_job(
                 )
 
             await session.commit()
-            logger.exception("Job %s failed.", job_id)
+
+        logger.exception("Job %s failed.", job_id)
+
+    finally:
+        heartbeat_task.cancel()
+
+        try:
+            await heartbeat_task
+        except asyncio.CancelledError:
+            pass

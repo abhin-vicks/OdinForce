@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # Ollama (LLM generation)
     OLLAMA_BASE_URL: str
     OLLAMA_CHAT_MODEL: str = "qwen3:4b"
+    QDRANT_COLLECTION_NAME: str = "odinforce_chunks"
+    EMBEDDING_DIMENSION: int = 384
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

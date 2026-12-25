@@ -18,6 +18,8 @@ from backend.api.universes import router as universes_router
 from backend.api.documents import router as documents_router
 from backend.api.sources import router as sources_router
 from backend.api.ingestion_jobs import router as ingestion_jobs_router
+from backend.api.chat import router as chat_router
+from backend.ingestion.embeddings import EmbeddingService
 
 
 settings = get_settings()
@@ -29,10 +31,12 @@ async def lifespan(app: FastAPI):
     postgres_engine = create_postgres_engine(settings)
     postgres_session_factory = create_session_factory(postgres_engine)
     qdrant_client = create_qdrant_client(settings)
+    embedding_service = EmbeddingService()
 
     app.state.postgres_engine = postgres_engine
     app.state.postgres_session_factory = postgres_session_factory
     app.state.qdrant_client = qdrant_client
+    app.state.embedding_service = embedding_service
 
     try:
         yield
@@ -63,6 +67,8 @@ app.include_router(
     ingestion_jobs_router,
     prefix=settings.API_PREFIX,
 )
+
+app.include_router(chat_router, prefix=settings.API_PREFIX)
 
 app.include_router(sources_router, prefix=settings.API_PREFIX)
 

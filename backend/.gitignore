@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Ingested knowledge data (not committed to Git)
+/storage/

@@ -1,0 +1,64 @@
+
+[
+    {
+      "id": "q1",
+      "question": "Who is Spider-Man?",
+      "expected_answer": "Peter Parker is Spider-Man, a superhero based in New York.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q2",
+      "question": "Who created Spider-Man?",
+      "expected_answer": "Stan Lee and Steve Ditko created Spider-Man.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q3",
+      "question": "How did Peter Parker get his superpowers?",
+      "expected_answer": "Peter gained his powers after being bitten by a radioactive spider.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q4",
+      "question": "What physical abilities does Spider-Man have?",
+      "expected_answer": "Superhuman strength, agility, balance and reflexes.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q5",
+      "question": "What is Spider-Man's spider-sense?",
+      "expected_answer": "An ability that warns Peter of approaching danger.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q6",
+      "question": "Why is Uncle Ben important to Peter Parker?",
+      "expected_answer": "Uncle Ben teaches Peter the importance of responsibility.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q7",
+      "question": "Who is Aunt May?",
+      "expected_answer": "Peter Parker's aunt and an important source of family support.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q8",
+      "question": "Who is Harry Osborn?",
+      "expected_answer": "Peter Parker's friend and the son of Norman Osborn.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q9",
+      "question": "Who are some of Spider-Man's major enemies?",
+      "expected_answer": "Green Goblin, Doctor Octopus and Venom.",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "q10",
+      "question": "What scientific skills does Peter Parker possess?",
+      "expected_answer": "Knowledge of chemistry, physics and engineering.",
+      "relevant_chunk_ids": []
+    }
+  ]
+  

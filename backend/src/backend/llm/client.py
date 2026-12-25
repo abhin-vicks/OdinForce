@@ -1,8 +1,6 @@
-
 from litellm import acompletion
 
 from backend.config import get_settings
-
 
 settings = get_settings()
 
@@ -13,9 +11,9 @@ async def generate_response(messages: list[dict]) -> str:
         api_base=settings.OLLAMA_BASE_URL,
         messages=messages,
         temperature=0.2,
-        max_tokens=512,
+        max_tokens=2048,
         extra_body={
-            "think": False,
+            "think": True,
         },
     )
 
