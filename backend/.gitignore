@@ -11,3 +11,7 @@ wheels/
 
 # Ingested knowledge data (not committed to Git)
 /storage/
+
+/backend/logs/
+*.log
+*.log.*

@@ -1,0 +1,152 @@
+{
+  "name": "OdinForce Spider-Man Retrieval Benchmark",
+  "version": 2,
+  "description": "Initial ground-truth retrieval benchmark using currently indexed Spider-Man documents.",
+  "relevance_scale": {
+    "1": "Partially relevant",
+    "2": "Highly relevant"
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "question": "Who is Spider-Man?",
+      "expected_answer": "Spider-Man is a Marvel superhero whose secret identity is Peter Parker.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q02",
+      "question": "Who created Spider-Man?",
+      "expected_answer": "Stan Lee and Steve Ditko created Spider-Man.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q03",
+      "question": "When and where did Spider-Man first appear?",
+      "expected_answer": "Spider-Man first appeared in Amazing Fantasy #15 in 1962.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q04",
+      "question": "How did Peter Parker gain his superpowers?",
+      "expected_answer": "He gained spider-like abilities after being bitten by a radioactive spider.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q05",
+      "question": "What physical abilities does Spider-Man possess?",
+      "expected_answer": "He has enhanced strength, agility, balance, reflexes and the ability to cling to surfaces.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q06",
+      "question": "What is Spider-Man's spider-sense?",
+      "expected_answer": "It is a danger-detection ability that warns Peter of nearby threats.",
+      "relevant_chunks": {
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q07",
+      "question": "What did Peter learn from the death of Uncle Ben?",
+      "expected_answer": "Peter learned that great power comes with great responsibility.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q08",
+      "question": "Who is Aunt May and what role does she play in Peter's life?",
+      "expected_answer": "Aunt May helped raise Peter and provides emotional support.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 1,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      }
+    },
+    {
+      "id": "q09",
+      "question": "Who is Mary Jane Watson and how is she connected to Peter Parker?",
+      "expected_answer": "Mary Jane is one of the most significant people in Peter's personal life and a major romantic relationship.",
+      "relevant_chunks": {
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 1,
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      }
+    },
+    {
+      "id": "q10",
+      "question": "Who is Harry Osborn and how is Norman Osborn related to him?",
+      "expected_answer": "Harry is Peter Parker's longtime friend and Norman Osborn's son.",
+      "relevant_chunks": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      }
+    },
+    {
+      "id": "q11",
+      "question": "Who are some of Spider-Man's major enemies?",
+      "expected_answer": "Green Goblin, Doctor Octopus, Venom, Sandman and the Lizard are recurring enemies.",
+      "relevant_chunks": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      }
+    },
+    {
+      "id": "q12",
+      "question": "Why is New York City important to Spider-Man's identity?",
+      "expected_answer": "Peter lives in New York and protects its residents. Many of his stories take place there.",
+      "relevant_chunks": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      }
+    },
+    {
+      "id": "q13",
+      "question": "How does Peter Parker use his scientific intelligence?",
+      "expected_answer": "His scientific knowledge helps him design web-shooters, develop web formulations and solve problems.",
+      "relevant_chunks": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2,
+        "77122f0a-9268-45ab-94c8-dd7db9aa9b6e": 2
+      }
+    },
+    {
+      "id": "q14",
+      "question": "What major themes are explored in Spider-Man's stories?",
+      "expected_answer": "Responsibility, sacrifice, perseverance and balancing personal happiness with helping others.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 1,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 1,
+        "77122f0a-9268-45ab-94c8-dd7db9aa9b6e": 2
+      }
+    },
+    {
+      "id": "q15",
+      "question": "How does Peter's secret identity affect his personal relationships?",
+      "expected_answer": "He sometimes disappears, misses important events or hides information to protect people close to him.",
+      "relevant_chunks": {
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 1,
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      }
+    },
+    {
+      "id": "q16",
+      "question": "What does Spider-Man's character represent?",
+      "expected_answer": "He represents using one's abilities to help others, even when it requires personal sacrifice.",
+      "relevant_chunks": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 1,
+        "77122f0a-9268-45ab-94c8-dd7db9aa9b6e": 2
+      }
+    }
+  ]
+}

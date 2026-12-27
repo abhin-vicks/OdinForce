@@ -1,5 +1,9 @@
+
 import hashlib
+
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import urldefrag, urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,8 +12,183 @@ from qdrant_client import AsyncQdrantClient
 from backend.models.document import Document
 from backend.models.source import Source
 from backend.ingestion.pipeline import ingest_text_file
+from backend.ingestion.chunking import chunk_markdown_recursive
 from backend.ingestion.embeddings import EmbeddingService
+from backend.ingestion.extractors.web import extract_web_content
+from backend.ingestion.sources.web import fetch_web_page
+from backend.ingestion.sources.mediawiki import fetch_mediawiki_page
 from backend.services.vector_store import index_document_chunks
+
+
+WEB_CHUNK_SIZE = 500
+WEB_CHUNK_OVERLAP = 50
+
+WEB_CHUNKING_VERSION = "markdown-recursive-v1"
+MEDIAWIKI_CHUNKING_VERSION = "mediawiki-markdown-recursive-v1"
+
+
+def _get_origin(url: str) -> tuple[str, str, int] | None:
+    try:
+        parts = urlsplit(url)
+
+        if (
+            parts.scheme.lower() not in {"http", "https"}
+            or not parts.hostname
+            or parts.username
+            or parts.password
+        ):
+            return None
+
+        scheme = parts.scheme.lower()
+        hostname = parts.hostname.lower().rstrip(".")
+        port = parts.port or (443 if scheme == "https" else 80)
+
+        return scheme, hostname, port
+
+    except ValueError:
+        return None
+
+
+def resolve_canonical_source_uri(
+    canonical_url: str,
+    final_url: str,
+) -> str:
+    """Accept a canonical URL only from the exact fetched origin."""
+
+    canonical_origin = _get_origin(canonical_url)
+    final_origin = _get_origin(final_url)
+
+    if canonical_origin is not None and canonical_origin == final_origin:
+        return urldefrag(canonical_url)[0]
+
+    return urldefrag(final_url)[0]
+
+
+async def _ingest_prepared_document(
+    db: AsyncSession,
+    qdrant: AsyncQdrantClient,
+    source: Source,
+    embedding_service: EmbeddingService,
+    *,
+    title: str,
+    source_uri: str,
+    media_type: str,
+    content_type: str,
+    checksum: str,
+    chunks: list[str],
+    description: str | None = None,
+    language: str | None = None,
+    original_filename: str | None = None,
+    license_name: str | None = None,
+    license_url: str | None = None,
+    attribution: str | None = None,
+    external_revision_id: int | None = None,
+    external_revision_timestamp: datetime | None = None,
+) -> dict:
+    """Shared persistence and indexing logic."""
+
+    if not chunks:
+        raise ValueError(
+            f"No text chunks extracted from document: {source_uri}"
+        )
+
+    result = await db.execute(
+        select(Document).where(
+            Document.source_id == source.id,
+            Document.source_uri == source_uri,
+        )
+    )
+
+    document = result.scalar_one_or_none()
+
+    if (
+        document is not None
+        and document.checksum == checksum
+        and document.status == "indexed"
+    ):
+        return {
+            "document_id": str(document.id),
+            "filename": original_filename or title,
+            "title": title,
+            "source_uri": source_uri,
+            "status": "skipped",
+            "chunks_indexed": 0,
+        }
+
+    metadata = {
+        "title": title,
+        "description": description,
+        "language": language,
+        "source_type": source.source_type,
+        "media_type": media_type,
+        "original_filename": original_filename,
+        "content_type": content_type,
+        "checksum": checksum,
+        "license_name": license_name,
+        "license_url": license_url,
+        "attribution": attribution,
+        "external_revision_id": external_revision_id,
+        "external_revision_timestamp": external_revision_timestamp,
+    }
+
+    if document is None:
+        document = Document(
+            source_id=source.id,
+            source_uri=source_uri,
+            status="processing",
+            **metadata,
+        )
+        db.add(document)
+
+    else:
+        for field, value in metadata.items():
+            setattr(document, field, value)
+
+        document.status = "processing"
+
+    await db.commit()
+    await db.refresh(document)
+
+    document_id = document.id
+
+    try:
+        chunks_indexed = await index_document_chunks(
+            db=db,
+            qdrant=qdrant,
+            document_id=document_id,
+            chunks=chunks,
+            embedding_service=embedding_service,
+        )
+
+        document = await db.get(Document, document_id)
+
+        if document is None:
+            raise RuntimeError(
+                f"Document disappeared during indexing: {document_id}"
+            )
+
+        document.status = "indexed"
+        await db.commit()
+
+        return {
+            "document_id": str(document_id),
+            "filename": original_filename or title,
+            "title": title,
+            "source_uri": source_uri,
+            "status": "indexed",
+            "chunks_indexed": chunks_indexed,
+        }
+
+    except Exception:
+        await db.rollback()
+
+        document = await db.get(Document, document_id)
+
+        if document is not None:
+            document.status = "failed"
+            await db.commit()
+
+        raise
 
 
 async def ingest_text_document(
@@ -19,87 +198,167 @@ async def ingest_text_document(
     file_path: Path,
     embedding_service: EmbeddingService,
 ) -> dict:
-    """
-    Ingest one text file belonging to a registered source.
-    """
+    """Ingest a local text file."""
 
-    checksum = hashlib.sha256(file_path.read_bytes()).hexdigest()
+    file_bytes = file_path.read_bytes()
+
+    checksum = hashlib.sha256(file_bytes).hexdigest()
     source_uri = file_path.as_uri()
+    chunks = ingest_text_file(str(file_path))
 
-    statement = select(Document).where(
-        Document.source_id == source.id,
-        Document.source_uri == source_uri,
+    return await _ingest_prepared_document(
+        db=db,
+        qdrant=qdrant,
+        source=source,
+        embedding_service=embedding_service,
+        title=file_path.stem,
+        source_uri=source_uri,
+        media_type="text",
+        content_type="text/plain",
+        checksum=checksum,
+        chunks=chunks,
+        original_filename=file_path.name,
     )
 
-    result = await db.execute(statement)
-    document = result.scalar_one_or_none()
 
-    # Skip processing when the document has not changed.
-    if (
-        document is not None
-        and document.checksum == checksum
-        and document.status == "indexed"
-    ):
-        return {
-            "document_id": str(document.id),
-            "filename": file_path.name,
-            "status": "skipped",
-            "chunks_indexed": 0,
-        }
+async def ingest_web_document(
+    db: AsyncSession,
+    qdrant: AsyncQdrantClient,
+    source: Source,
+    page_url: str,
+    embedding_service: EmbeddingService,
+) -> dict:
+    """Fetch, extract, chunk and index one ordinary webpage."""
 
-    if document is None:
-        document = Document(
-            source_id=source.id,
-            title=file_path.stem,
-            source_type=source.source_type,
-            media_type="text",
-            source_uri=source_uri,
-            original_filename=file_path.name,
-            content_type="text/plain",
-            checksum=checksum,
-            status="processing",
-        )
-        db.add(document)
-    else:
-        document.checksum = checksum
-        document.status = "processing"
+    fetched_page = await fetch_web_page(page_url)
 
-    await db.commit()
-    await db.refresh(document)
+    extracted_page = extract_web_content(
+        html=fetched_page.html,
+        page_url=fetched_page.final_url,
+    )
 
-    # Preserve the ID because rollback can expire ORM objects.
-    document_id = document.id
+    source_uri = resolve_canonical_source_uri(
+        extracted_page.canonical_url,
+        fetched_page.final_url,
+    )
 
-    try:
-        chunks = ingest_text_file(file_path)
+    chunks = chunk_markdown_recursive(
+        extracted_page.text,
+        chunk_size=WEB_CHUNK_SIZE,
+        chunk_overlap=WEB_CHUNK_OVERLAP,
+    )
 
-        if not chunks:
-            raise ValueError(f"No text chunks extracted from {file_path}")
+    checksum_content = "\n\n".join([
+        extracted_page.title,
+        extracted_page.description or "",
+        extracted_page.language or "",
+        source_uri,
+        extracted_page.text,
+        f"chunking_version={WEB_CHUNKING_VERSION}",
+        f"chunk_size={WEB_CHUNK_SIZE}",
+        f"chunk_overlap={WEB_CHUNK_OVERLAP}",
+    ])
 
-        chunks_indexed = await index_document_chunks(
-            db=db,
-            qdrant=qdrant,
-            document_id=document.id,
-            chunks=chunks,
-            embedding_service=embedding_service,
-        )
+    checksum = hashlib.sha256(
+        checksum_content.encode("utf-8")
+    ).hexdigest()
 
-        document.status = "indexed"
-        await db.commit()
+    return await _ingest_prepared_document(
+        db=db,
+        qdrant=qdrant,
+        source=source,
+        embedding_service=embedding_service,
+        title=extracted_page.title,
+        description=extracted_page.description,
+        language=extracted_page.language,
+        source_uri=source_uri,
+        media_type="webpage",
+        content_type=fetched_page.content_type,
+        checksum=checksum,
+        chunks=chunks,
+    )
 
-        return {
-            "document_id": str(document.id),
-            "filename": file_path.name,
-            "status": "indexed",
-            "chunks_indexed": chunks_indexed,
-        }
 
-    except Exception:
-        await db.rollback()
+async def ingest_mediawiki_document(
+    db: AsyncSession,
+    qdrant: AsyncQdrantClient,
+    source: Source,
+    page_url: str,
+    embedding_service: EmbeddingService,
+) -> dict:
+    """Fetch and ingest a licensed MediaWiki article."""
 
-        document = await db.get(Document, document_id)
-        if document is not None:
-            document.status = "failed"
-            await db.commit()
+    wiki_page = await fetch_mediawiki_page(page_url)
 
-        raise
+    extracted_page = extract_web_content(
+        html=wiki_page.html,
+        page_url=wiki_page.canonical_url,
+    )
+
+    source_uri = wiki_page.canonical_url
+
+    title = extracted_page.title or wiki_page.title
+    description = (
+        extracted_page.description
+        or wiki_page.description
+    )
+    language = (
+        extracted_page.language
+        or wiki_page.language
+    )
+
+    chunks = chunk_markdown_recursive(
+        extracted_page.text,
+        chunk_size=WEB_CHUNK_SIZE,
+        chunk_overlap=WEB_CHUNK_OVERLAP,
+    )
+
+    attribution = (
+        f"{title} by Wikipedia contributors. "
+        f"Source: {source_uri}. "
+        f"Revision ID: {wiki_page.revision_id}. "
+        f"Revision timestamp: {wiki_page.revision_timestamp.isoformat()}. "
+        f"License: {wiki_page.license_name} "
+        f"({wiki_page.license_url}). "
+        "Changes: article HTML extracted and content segmented into "
+        "heading-aware chunks for retrieval."
+    )
+
+    checksum_content = "\n\n".join([
+        title,
+        description or "",
+        language or "",
+        source_uri,
+        extracted_page.text,
+        wiki_page.license_name,
+        wiki_page.license_url,
+        str(wiki_page.revision_id),
+        wiki_page.revision_timestamp.isoformat(),
+        f"chunking_version={MEDIAWIKI_CHUNKING_VERSION}",
+        f"chunk_size={WEB_CHUNK_SIZE}",
+        f"chunk_overlap={WEB_CHUNK_OVERLAP}",
+    ])
+
+    checksum = hashlib.sha256(
+        checksum_content.encode("utf-8")
+    ).hexdigest()
+
+    return await _ingest_prepared_document(
+        db=db,
+        qdrant=qdrant,
+        source=source,
+        embedding_service=embedding_service,
+        title=title,
+        description=description,
+        language=language,
+        source_uri=source_uri,
+        media_type="webpage",
+        content_type="text/html",
+        checksum=checksum,
+        chunks=chunks,
+        license_name=wiki_page.license_name,
+        license_url=wiki_page.license_url,
+        attribution=attribution,
+        external_revision_id=wiki_page.revision_id,
+        external_revision_timestamp=wiki_page.revision_timestamp,
+    )

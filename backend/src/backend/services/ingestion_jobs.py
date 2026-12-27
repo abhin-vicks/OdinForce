@@ -1,9 +1,15 @@
-
 from datetime import datetime, timezone
+from uuid import UUID, uuid4
+
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.ingestion_job import (
+    ACTIVE_PAGE_JOB_INDEX_PREDICATE,
     IngestionJob,
     IngestionJobStatus,
+    IngestionJobType,
 )
 
 
@@ -71,3 +77,56 @@ def transition_ingestion_job(
             job.error_message = None
 
     job.status = new_status.value
+
+
+async def enqueue_page_jobs(
+    session: AsyncSession,
+    source_id: UUID,
+    page_urls: list[str],
+) -> int:
+    """
+    Insert page-level ingestion jobs.
+
+    The partial unique index prevents duplicate pending/running jobs
+    for the same source and target URL, including concurrent discovery.
+    """
+
+    unique_urls = list(dict.fromkeys(page_urls))
+
+    if not unique_urls:
+        return 0
+
+    if any(len(url) > 2048 for url in unique_urls):
+        raise ValueError("A page URL exceeds the maximum length of 2048.")
+
+    values = [
+        {
+            "id": uuid4(),
+            "source_id": source_id,
+            "job_type": IngestionJobType.PAGE.value,
+            "target_url": url,
+            "status": IngestionJobStatus.PENDING.value,
+            "attempt_count": 0,
+        }
+        for url in unique_urls
+    ]
+
+    statement = (
+        pg_insert(IngestionJob)
+        .values(values)
+        .on_conflict_do_nothing(
+            index_elements=[
+                IngestionJob.source_id,
+                IngestionJob.target_url,
+            ],
+            index_where=text(ACTIVE_PAGE_JOB_INDEX_PREDICATE),
+        )
+        .returning(IngestionJob.id)
+    )
+
+    result = await session.execute(statement)
+    inserted_ids = result.scalars().all()
+
+    await session.commit()
+
+    return len(inserted_ids)

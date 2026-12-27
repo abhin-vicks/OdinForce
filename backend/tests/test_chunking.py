@@ -25,6 +25,25 @@ class TestChunking(unittest.TestCase):
             [5, 5, 5, 3],
         )
 
+    def test_does_not_create_fully_redundant_trailing_chunk(self):
+        text = " ".join(f"word{i}" for i in range(11))
+
+        chunks = chunk_text(
+            text,
+            chunk_size=5,
+            chunk_overlap=2,
+        )
+
+        self.assertEqual(len(chunks), 3)
+        self.assertEqual(
+            [len(chunk.split()) for chunk in chunks],
+            [5, 5, 5],
+        )
+        self.assertEqual(
+            chunks[-1],
+            "word6 word7 word8 word9 word10",
+        )
+
     def test_preserves_overlap(self):
         text = " ".join(f"word{i}" for i in range(10))
 

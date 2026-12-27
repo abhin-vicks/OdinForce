@@ -1,95 +1,129 @@
-
 import asyncio
 import json
+import logging
+
+from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.config import get_settings
 from backend.db.qdrant import create_qdrant_client
+from backend.evaluation.runner import run_retrieval_evaluation
 from backend.ingestion.embeddings import EmbeddingService
-from backend.services.vector_store import search_chunks
 
 
-BASE_DIR = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 DATASET_PATH = (
-    BASE_DIR
-    / "experiments/datasets/spider_man_retrieval.json"
+    PROJECT_ROOT
+    / "experiments"
+    / "datasets"
+    / "spider_man_retrieval_v2.json"
 )
+
+RESULTS_DIRECTORY = PROJECT_ROOT / "experiments" / "results"
 
 OUTPUT_PATH = (
-    BASE_DIR
-    / "experiments/results/spider_man_retrieval_results.json"
+    RESULTS_DIRECTORY
+    / "spider_man_retrieval_baseline.json"
 )
 
-RETRIEVAL_LIMIT = 5
 
+async def main() -> None:
+    logging.basicConfig(level=logging.WARNING)
 
-async def main():
+    if not DATASET_PATH.exists():
+        raise FileNotFoundError(
+            f"Benchmark dataset not found: {DATASET_PATH}"
+        )
+
+    dataset = json.loads(
+        DATASET_PATH.read_text(encoding="utf-8")
+    )
+
     settings = get_settings()
 
-    # Load evaluation questions.
-    with DATASET_PATH.open("r", encoding="utf-8") as file:
-        dataset = json.load(file)
-
-    # Initialize the same dependencies used by FastAPI.
     qdrant = create_qdrant_client(settings)
-    embedding_service = EmbeddingService()
-
-    evaluation_results = []
 
     try:
-        for item in dataset:
-            question = item["question"]
+        print("Loading embedding model...")
+        embedding_service = EmbeddingService()
 
-            print(f"\nEvaluating: {question}")
+        print("Running retrieval benchmark...")
 
-            # Retrieve chunks without invoking the LLM.
-            search_results = await search_chunks(
-                qdrant=qdrant,
-                query=question,
-                embedding_service=embedding_service,
-                limit=RETRIEVAL_LIMIT,
+        evaluation = await run_retrieval_evaluation(
+            qdrant=qdrant,
+            embedding_service=embedding_service,
+            dataset=dataset,
+        )
+
+        result = {
+            "run_metadata": {
+                "run_at_utc": datetime.now(
+                    timezone.utc
+                ).isoformat(),
+                "embedding_model": (
+                    "sentence-transformers/all-MiniLM-L6-v2"
+                ),
+                "collection_name": settings.QDRANT_COLLECTION_NAME,
+                "evaluation_type": "direct_retrieval",
+            },
+            **evaluation,
+        }
+
+        RESULTS_DIRECTORY.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        OUTPUT_PATH.write_text(
+            json.dumps(result, indent=2),
+            encoding="utf-8",
+        )
+
+        print("\n===== RETRIEVAL EVALUATION =====")
+        print(f"Dataset: {dataset['name']}")
+        print(f"Questions: {len(dataset['questions'])}")
+
+        print("\nAggregate metrics (macro average):")
+        print(
+            f"{'K':<5}"
+            f"{'Precision':<14}"
+            f"{'Recall':<14}"
+            f"{'MRR':<14}"
+            f"{'nDCG':<14}"
+        )
+
+        for k, metrics in evaluation["aggregate_metrics"].items():
+            print(
+                f"{k:<5}"
+                f"{metrics[f'precision@{k}']:<14.4f}"
+                f"{metrics[f'recall@{k}']:<14.4f}"
+                f"{metrics[f'mrr@{k}']:<14.4f}"
+                f"{metrics[f'ndcg@{k}']:<14.4f}"
             )
 
-            retrieved_chunks = []
+        missing_labels = [
+            item
+            for item in evaluation["per_question_results"]
+            if item["missing_relevant_chunk_ids"]
+        ]
 
-            for rank, point in enumerate(search_results, start=1):
-                payload = point.payload or {}
+        if missing_labels:
+            print(
+                f"\nWARNING: {len(missing_labels)} questions "
+                "did not retrieve all their labeled relevant chunks."
+            )
 
-                retrieved_chunks.append({
-                    "rank": rank,
-                    "chunk_id": str(point.id),
-                    "document_id": payload.get("document_id"),
-                    "chunk_index": payload.get("chunk_index"),
-                    "score": point.score,
-                    "text": payload.get("text", ""),
-                })
+            for item in missing_labels:
+                print(
+                    f"  {item['id']}: "
+                    f"{item['missing_relevant_chunk_ids']}"
+                )
 
-            evaluation_results.append({
-                "id": item["id"],
-                "question": question,
-                "expected_answer": item["expected_answer"],
-                "relevant_chunk_ids": item["relevant_chunk_ids"],
-                "retrieved_chunks": retrieved_chunks,
-            })
-
-            print(f"Retrieved {len(retrieved_chunks)} chunks")
+        print(f"\nFull results saved to: {OUTPUT_PATH}")
 
     finally:
         await qdrant.close()
-
-    # Save results.
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    with OUTPUT_PATH.open("w", encoding="utf-8") as file:
-        json.dump(
-            evaluation_results,
-            file,
-            indent=2,
-            ensure_ascii=False,
-        )
-
-    print(f"\nEvaluation results saved to: {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":

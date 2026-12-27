@@ -1,8 +1,15 @@
-
 import uuid
+
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +44,16 @@ class Document(Base):
         nullable=False,
     )
 
+    description: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    language: Mapped[str | None] = mapped_column(
+        String(35),
+        nullable=True,
+    )
+
     source_type: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -64,6 +81,31 @@ class Document(Base):
 
     checksum: Mapped[str | None] = mapped_column(
         String(64),
+        nullable=True,
+    )
+
+    license_name: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
+    license_url: Mapped[str | None] = mapped_column(
+        String(2048),
+        nullable=True,
+    )
+
+    attribution: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    external_revision_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+
+    external_revision_timestamp: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
         nullable=True,
     )
 

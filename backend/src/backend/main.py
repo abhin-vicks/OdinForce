@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import get_settings
 from backend.db.postgres import (
@@ -20,6 +21,10 @@ from backend.api.sources import router as sources_router
 from backend.api.ingestion_jobs import router as ingestion_jobs_router
 from backend.api.chat import router as chat_router
 from backend.ingestion.embeddings import EmbeddingService
+from backend.api.conversations import router as conversations_router
+from backend.logging_config import configure_logging
+
+configure_logging()
 
 
 settings = get_settings()
@@ -53,6 +58,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(
     universes_router,
     prefix=settings.API_PREFIX,
@@ -69,6 +85,11 @@ app.include_router(
 )
 
 app.include_router(chat_router, prefix=settings.API_PREFIX)
+
+app.include_router(
+    conversations_router,
+    prefix=settings.API_PREFIX,
+)
 
 app.include_router(sources_router, prefix=settings.API_PREFIX)
 

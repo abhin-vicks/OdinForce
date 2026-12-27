@@ -13,9 +13,17 @@ from backend.models.ingestion_job import (
 )
 from backend.models.source import Source
 from backend.services.ingestion_jobs import transition_ingestion_job
-from backend.services.source_ingestion import ingest_source
 from backend.ingestion.embeddings import EmbeddingService
 from backend.worker.jobs import refresh_job_heartbeat, MAX_ATTEMPTS
+from backend.models.ingestion_job import IngestionJobType
+from backend.services.documents import (
+    ingest_mediawiki_document,
+    ingest_web_document,
+)
+from backend.services.source_ingestion import (
+    ingest_source,
+    validate_source_page_url,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -53,8 +61,7 @@ async def execute_job(
     embedding_service: EmbeddingService,
 ) -> list[dict]:
     """
-    Load the source associated with an ingestion job
-    and ingest all its documents.
+    Execute either a source-discovery job or an individual page job.
     """
 
     async with session_factory() as session:
@@ -71,26 +78,68 @@ async def execute_job(
             )
 
         logger.info(
-            "Starting ingestion job %s for source %s",
+            "Starting ingestion job %s: type=%s source=%s",
             job_id,
+            job.job_type,
             source.name,
         )
 
-        results = await ingest_source(
-            db=session,
-            qdrant=qdrant,
-            source=source,
-            embedding_service=embedding_service,
-        )
+        if job.job_type == IngestionJobType.SOURCE.value:
+            results = await ingest_source(
+                db=session,
+                qdrant=qdrant,
+                source=source,
+                embedding_service=embedding_service,
+            )
+
+        elif job.job_type == IngestionJobType.PAGE.value:
+            if not job.target_url:
+                raise ValueError(
+                    f"Page ingestion job has no target URL: {job_id}"
+                )
+
+            page_url = validate_source_page_url(
+                source,
+                job.target_url,
+            )
+
+            if source.source_type == "mediawiki":
+                result = await ingest_mediawiki_document(
+                    db=session,
+                    qdrant=qdrant,
+                    source=source,
+                    page_url=page_url,
+                    embedding_service=embedding_service,
+                )
+
+            elif source.source_type == "website":
+                result = await ingest_web_document(
+                    db=session,
+                    qdrant=qdrant,
+                    source=source,
+                    page_url=page_url,
+                    embedding_service=embedding_service,
+                )
+
+            else:
+                raise ValueError(
+                    f"Unsupported page source type: {source.source_type}"
+                )
+
+            results = [result]
+
+        else:
+            raise ValueError(
+                f"Unsupported ingestion job type: {job.job_type}"
+            )
 
         logger.info(
-            "Ingestion job %s processed %s documents.",
+            "Ingestion job %s produced %s result(s).",
             job_id,
             len(results),
         )
 
         return results
-
 
 async def get_owned_running_job(
     session: AsyncSession,

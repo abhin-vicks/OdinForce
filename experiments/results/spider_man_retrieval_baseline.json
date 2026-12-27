@@ -1,0 +1,1103 @@
+{
+  "run_metadata": {
+    "run_at_utc": "2026-12-26T13:32:49.219334+00:00",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "collection_name": "odinforce_chunks",
+    "evaluation_type": "direct_retrieval"
+  },
+  "dataset": {
+    "name": "OdinForce Spider-Man Retrieval Benchmark",
+    "version": 2,
+    "question_count": 16
+  },
+  "retrieval_configuration": {
+    "query_rewriting": false,
+    "k_values": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "aggregate_metrics": {
+    "1": {
+      "precision@1": 0.6875,
+      "recall@1": 0.3645833333333333,
+      "mrr@1": 0.6875,
+      "ndcg@1": 0.6458333333333334
+    },
+    "2": {
+      "precision@2": 0.625,
+      "recall@2": 0.6666666666666666,
+      "mrr@2": 0.75,
+      "ndcg@2": 0.6791886990284989
+    },
+    "3": {
+      "precision@3": 0.5208333333333333,
+      "recall@3": 0.84375,
+      "mrr@3": 0.7916666666666666,
+      "ndcg@3": 0.7573670095880959
+    },
+    "4": {
+      "precision@4": 0.453125,
+      "recall@4": 1.0,
+      "mrr@4": 0.8072916666666666,
+      "ndcg@4": 0.8304418769862264
+    }
+  },
+  "per_question_results": [
+    {
+      "id": "q01",
+      "question": "Who is Spider-Man?",
+      "expected_answer": "Spider-Man is a Marvel superhero whose secret identity is Peter Parker.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.7302742
+        },
+        {
+          "rank": 2,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.66760164
+        },
+        {
+          "rank": 3,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.56276655
+        },
+        {
+          "rank": 4,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.55312645
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q02",
+      "question": "Who created Spider-Man?",
+      "expected_answer": "Stan Lee and Steve Ditko created Spider-Man.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.68560326
+        },
+        {
+          "rank": 2,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.6482717
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.49807936
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.47874796
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q03",
+      "question": "When and where did Spider-Man first appear?",
+      "expected_answer": "Spider-Man first appeared in Amazing Fantasy #15 in 1962.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.5700492
+        },
+        {
+          "rank": 2,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.53832453
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.3724901
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.36784294
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q04",
+      "question": "How did Peter Parker gain his superpowers?",
+      "expected_answer": "He gained spider-like abilities after being bitten by a radioactive spider.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.56589866
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.5115796
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.44216764
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.41178268
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q05",
+      "question": "What physical abilities does Spider-Man possess?",
+      "expected_answer": "He has enhanced strength, agility, balance, reflexes and the ability to cling to surfaces.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.66492444
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.65244883
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.5946468
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.50230396
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q06",
+      "question": "What is Spider-Man's spider-sense?",
+      "expected_answer": "It is a danger-detection ability that warns Peter of nearby threats.",
+      "relevance_judgments": {
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.63046074
+        },
+        {
+          "rank": 2,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.59003246
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.53122324
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.49951333
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 0.0,
+          "recall@1": 0.0,
+          "rr@1": 0.0,
+          "ndcg@1": 0.0
+        },
+        "2": {
+          "precision@2": 0.5,
+          "recall@2": 1.0,
+          "rr@2": 0.5,
+          "ndcg@2": 0.6309297535714574
+        },
+        "3": {
+          "precision@3": 0.3333333333333333,
+          "recall@3": 1.0,
+          "rr@3": 0.5,
+          "ndcg@3": 0.6309297535714574
+        },
+        "4": {
+          "precision@4": 0.25,
+          "recall@4": 1.0,
+          "rr@4": 0.5,
+          "ndcg@4": 0.6309297535714574
+        }
+      }
+    },
+    {
+      "id": "q07",
+      "question": "What did Peter learn from the death of Uncle Ben?",
+      "expected_answer": "Peter learned that great power comes with great responsibility.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 2,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.3940878
+        },
+        {
+          "rank": 2,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.35920465
+        },
+        {
+          "rank": 3,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.32916296
+        },
+        {
+          "rank": 4,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.32859778
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 0.5,
+          "recall@2": 0.5,
+          "rr@2": 1.0,
+          "ndcg@2": 0.6131471927654584
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 0.9197207891481876
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 0.9197207891481876
+        }
+      }
+    },
+    {
+      "id": "q08",
+      "question": "Who is Aunt May and what role does she play in Peter's life?",
+      "expected_answer": "Aunt May helped raise Peter and provides emotional support.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 1,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.4395193
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.40465644
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.2630797
+        },
+        {
+          "rank": 4,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.25351357
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 0.0,
+          "recall@1": 0.0,
+          "rr@1": 0.0,
+          "ndcg@1": 0.0
+        },
+        "2": {
+          "precision@2": 0.5,
+          "recall@2": 0.5,
+          "rr@2": 0.5,
+          "ndcg@2": 0.17376534287144002
+        },
+        "3": {
+          "precision@3": 0.3333333333333333,
+          "recall@3": 0.5,
+          "rr@3": 0.5,
+          "ndcg@3": 0.17376534287144002
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 0.5,
+          "ndcg@4": 0.5296052411645183
+        }
+      }
+    },
+    {
+      "id": "q09",
+      "question": "Who is Mary Jane Watson and how is she connected to Peter Parker?",
+      "expected_answer": "Mary Jane is one of the most significant people in Peter's personal life and a major romantic relationship.",
+      "relevance_judgments": {
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 1,
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.46568507
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.3910251
+        },
+        {
+          "rank": 3,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.27689356
+        },
+        {
+          "rank": 4,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.22445002
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 0.5,
+          "recall@2": 0.5,
+          "rr@2": 1.0,
+          "ndcg@2": 0.8262346571285599
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 0.9639404333166532
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 0.9639404333166532
+        }
+      }
+    },
+    {
+      "id": "q10",
+      "question": "Who is Harry Osborn and how is Norman Osborn related to him?",
+      "expected_answer": "Harry is Peter Parker's longtime friend and Norman Osborn's son.",
+      "relevance_judgments": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.61073923
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.45979428
+        },
+        {
+          "rank": 3,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.33074245
+        },
+        {
+          "rank": 4,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.29251713
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 1.0,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 0.5,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 0.3333333333333333,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.25,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q11",
+      "question": "Who are some of Spider-Man's major enemies?",
+      "expected_answer": "Green Goblin, Doctor Octopus, Venom, Sandman and the Lizard are recurring enemies.",
+      "relevance_judgments": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.639755
+        },
+        {
+          "rank": 2,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.56034905
+        },
+        {
+          "rank": 3,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.5493165
+        },
+        {
+          "rank": 4,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.48937774
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 0.0,
+          "recall@1": 0.0,
+          "rr@1": 0.0,
+          "ndcg@1": 0.0
+        },
+        "2": {
+          "precision@2": 0.0,
+          "recall@2": 0.0,
+          "rr@2": 0.0,
+          "ndcg@2": 0.0
+        },
+        "3": {
+          "precision@3": 0.3333333333333333,
+          "recall@3": 1.0,
+          "rr@3": 0.3333333333333333,
+          "ndcg@3": 0.5
+        },
+        "4": {
+          "precision@4": 0.25,
+          "recall@4": 1.0,
+          "rr@4": 0.3333333333333333,
+          "ndcg@4": 0.5
+        }
+      }
+    },
+    {
+      "id": "q12",
+      "question": "Why is New York City important to Spider-Man's identity?",
+      "expected_answer": "Peter lives in New York and protects its residents. Many of his stories take place there.",
+      "relevance_judgments": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.5535965
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.51882553
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.5152689
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.49391338
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 0.0,
+          "recall@1": 0.0,
+          "rr@1": 0.0,
+          "ndcg@1": 0.0
+        },
+        "2": {
+          "precision@2": 0.0,
+          "recall@2": 0.0,
+          "rr@2": 0.0,
+          "ndcg@2": 0.0
+        },
+        "3": {
+          "precision@3": 0.0,
+          "recall@3": 0.0,
+          "rr@3": 0.0,
+          "ndcg@3": 0.0
+        },
+        "4": {
+          "precision@4": 0.25,
+          "recall@4": 1.0,
+          "rr@4": 0.25,
+          "ndcg@4": 0.4306765580733931
+        }
+      }
+    },
+    {
+      "id": "q13",
+      "question": "How does Peter Parker use his scientific intelligence?",
+      "expected_answer": "His scientific knowledge helps him design web-shooters, develop web formulations and solve problems.",
+      "relevance_judgments": {
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2,
+        "77122f0a-9268-45ab-94c8-dd7db9aa9b6e": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.47981423
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.43648934
+        },
+        {
+          "rank": 3,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.42528027
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.3676725
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 0.0,
+          "recall@1": 0.0,
+          "rr@1": 0.0,
+          "ndcg@1": 0.0
+        },
+        "2": {
+          "precision@2": 0.0,
+          "recall@2": 0.0,
+          "rr@2": 0.0,
+          "ndcg@2": 0.0
+        },
+        "3": {
+          "precision@3": 0.3333333333333333,
+          "recall@3": 0.5,
+          "rr@3": 0.3333333333333333,
+          "ndcg@3": 0.3065735963827292
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 0.3333333333333333,
+          "ndcg@4": 0.5706417189553201
+        }
+      }
+    },
+    {
+      "id": "q14",
+      "question": "What major themes are explored in Spider-Man's stories?",
+      "expected_answer": "Responsibility, sacrifice, perseverance and balancing personal happiness with helping others.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 1,
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 1,
+        "77122f0a-9268-45ab-94c8-dd7db9aa9b6e": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.69815695
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.6137096
+        },
+        {
+          "rank": 3,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.5660621
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.48476666
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.3333333333333333,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 0.6666666666666666,
+          "rr@2": 1.0,
+          "ndcg@2": 1.0
+        },
+        "3": {
+          "precision@3": 1.0,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 1.0
+        },
+        "4": {
+          "precision@4": 0.75,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 1.0
+        }
+      }
+    },
+    {
+      "id": "q15",
+      "question": "How does Peter's secret identity affect his personal relationships?",
+      "expected_answer": "He sometimes disappears, misses important events or hides information to protect people close to him.",
+      "relevance_judgments": {
+        "c6dd137f-9dd7-4744-8f8b-2a982bcc941a": 1,
+        "855e4879-e6c5-4b80-bbac-f846e6a37361": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.5561596
+        },
+        {
+          "rank": 2,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.40988618
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.39098746
+        },
+        {
+          "rank": 4,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.39027244
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 1.0
+        },
+        "2": {
+          "precision@2": 0.5,
+          "recall@2": 0.5,
+          "rr@2": 1.0,
+          "ndcg@2": 0.8262346571285599
+        },
+        "3": {
+          "precision@3": 0.3333333333333333,
+          "recall@3": 0.5,
+          "rr@3": 1.0,
+          "ndcg@3": 0.8262346571285599
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 0.944847956559586
+        }
+      }
+    },
+    {
+      "id": "q16",
+      "question": "What does Spider-Man's character represent?",
+      "expected_answer": "He represents using one's abilities to help others, even when it requires personal sacrifice.",
+      "relevance_judgments": {
+        "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc": 1,
+        "77122f0a-9268-45ab-94c8-dd7db9aa9b6e": 2
+      },
+      "retrieved_chunks": [
+        {
+          "rank": 1,
+          "chunk_id": "a10de9a2-c29d-4f7d-8d6b-9c5a13fac0cc",
+          "document_id": "93fa5e05-8c35-4416-b705-214f5d744579",
+          "chunk_index": 0,
+          "score": 0.7485051
+        },
+        {
+          "rank": 2,
+          "chunk_id": "77122f0a-9268-45ab-94c8-dd7db9aa9b6e",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 2,
+          "score": 0.672963
+        },
+        {
+          "rank": 3,
+          "chunk_id": "c6dd137f-9dd7-4744-8f8b-2a982bcc941a",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 0,
+          "score": 0.6717026
+        },
+        {
+          "rank": 4,
+          "chunk_id": "855e4879-e6c5-4b80-bbac-f846e6a37361",
+          "document_id": "39d594ec-8445-4acf-a287-4c787fadb03b",
+          "chunk_index": 1,
+          "score": 0.6013254
+        }
+      ],
+      "missing_relevant_chunk_ids": [],
+      "metrics": {
+        "1": {
+          "precision@1": 1.0,
+          "recall@1": 0.5,
+          "rr@1": 1.0,
+          "ndcg@1": 0.3333333333333333
+        },
+        "2": {
+          "precision@2": 1.0,
+          "recall@2": 1.0,
+          "rr@2": 1.0,
+          "ndcg@2": 0.7967075809905066
+        },
+        "3": {
+          "precision@3": 0.6666666666666666,
+          "recall@3": 1.0,
+          "rr@3": 1.0,
+          "ndcg@3": 0.7967075809905066
+        },
+        "4": {
+          "precision@4": 0.5,
+          "recall@4": 1.0,
+          "rr@4": 1.0,
+          "ndcg@4": 0.7967075809905066
+        }
+      }
+    }
+  ]
+}

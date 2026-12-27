@@ -3,7 +3,13 @@ from backend.models.universe import Universe
 from backend.models.document import Document
 from backend.models.chunk import DocumentChunk
 from backend.models.source import Source
-from backend.models.ingestion_job import IngestionJob
+from backend.models.ingestion_job import (
+    IngestionJob,
+    IngestionJobType,
+    IngestionJobStatus,
+)
+from backend.models.conversation import Conversation
+from backend.models.message import Message
 
 __all__ = [
     "Base",
@@ -12,4 +18,8 @@ __all__ = [
     "DocumentChunk",
     "Source",
     "IngestionJob",
+    "IngestionJobType",
+    "IngestionJobStatus",
+    "Conversation",
+    "Message",
 ]

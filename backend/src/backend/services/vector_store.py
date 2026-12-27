@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.config import get_settings
 from backend.ingestion.embeddings import EmbeddingService
 from backend.models.chunk import DocumentChunk
+from backend.models.document import Document
 
 
 settings = get_settings()
@@ -18,12 +19,10 @@ async def ensure_collection(client: AsyncQdrantClient) -> None:
 
     collections = await client.get_collections()
 
-    collection_exists = any(
+    if any(
         collection.name == collection_name
         for collection in collections.collections
-    )
-
-    if collection_exists:
+    ):
         return
 
     await client.create_collection(
@@ -33,6 +32,15 @@ async def ensure_collection(client: AsyncQdrantClient) -> None:
             distance=models.Distance.COSINE,
         ),
     )
+
+
+def _extract_section_heading(chunk: str) -> str | None:
+    first_line = chunk.splitlines()[0].strip() if chunk.strip() else ""
+
+    if " > " in first_line:
+        return first_line
+
+    return None
 
 
 async def index_document_chunks(
@@ -45,12 +53,17 @@ async def index_document_chunks(
     if not chunks:
         return 0
 
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise ValueError(f"Document not found: {document_id}")
+
     collection_name = settings.QDRANT_COLLECTION_NAME
 
     embeddings = embedding_service.embed_documents(chunks)
 
     if len(embeddings) != len(chunks):
-        raise ValueError("Embedding count does not match chunk count")
+        raise ValueError("Embedding count does not match chunk count.")
 
     result = await db.execute(
         select(DocumentChunk).where(
@@ -83,27 +96,61 @@ async def index_document_chunks(
         if index >= len(chunks)
     ]
 
-    # Generate UUIDs for new chunk records and persist them.
     await db.flush()
     await db.commit()
 
-    # Upsert current chunks into Qdrant.
-    points = [
-        models.PointStruct(
-            id=str(record.id),
-            vector=embedding,
-            payload={
-                "document_id": str(document_id),
-                "chunk_index": record.chunk_index,
-                "text": chunk_text,
-            },
+    document_metadata = {
+        "document_id": str(document_id),
+        "document_title": document.title,
+        "source_uri": document.source_uri,
+        "canonical_url": document.source_uri,
+        "source_id": str(document.source_id) if document.source_id else None,
+        "source_type": document.source_type,
+        "media_type": document.media_type,
+        "description": document.description,
+        "language": document.language,
+        "license_name": document.license_name,
+        "license_url": document.license_url,
+        "attribution": document.attribution,
+        "external_revision_id": document.external_revision_id,
+        "external_revision_timestamp": (
+            document.external_revision_timestamp.isoformat()
+            if document.external_revision_timestamp
+            else None
+        ),
+    }
+
+    document_metadata = {
+        key: value
+        for key, value in document_metadata.items()
+        if value is not None
+    }
+
+    points = []
+
+    for record, chunk, embedding in zip(
+        chunk_records,
+        chunks,
+        embeddings,
+    ):
+        payload = {
+            **document_metadata,
+            "chunk_index": record.chunk_index,
+            "text": chunk,
+        }
+
+        heading = _extract_section_heading(chunk)
+
+        if heading:
+            payload["section_heading"] = heading
+
+        points.append(
+            models.PointStruct(
+                id=str(record.id),
+                vector=embedding,
+                payload=payload,
+            )
         )
-        for record, chunk_text, embedding in zip(
-            chunk_records,
-            chunks,
-            embeddings,
-        )
-    ]
 
     await qdrant.upsert(
         collection_name=collection_name,
@@ -111,10 +158,10 @@ async def index_document_chunks(
         wait=True,
     )
 
-    # Remove obsolete vectors from Qdrant first.
     if stale_records:
         stale_point_ids = [
-            str(record.id) for record in stale_records
+            str(record.id)
+            for record in stale_records
         ]
 
         await qdrant.delete(
@@ -125,7 +172,6 @@ async def index_document_chunks(
             wait=True,
         )
 
-        # Only delete PostgreSQL records after Qdrant succeeds.
         for record in stale_records:
             await db.delete(record)
 

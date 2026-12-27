@@ -25,6 +25,11 @@ def chunk_text(
         chunk = " ".join(words[start:end])
         chunks.append(chunk)
 
+        # Stop if this chunk has already reached the end.
+        # Otherwise, the next chunk could be entirely redundant.
+        if end >= len(words):
+            break
+
         start += chunk_size - chunk_overlap
 
     return chunks

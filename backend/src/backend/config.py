@@ -1,11 +1,12 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-# OdinForce repository root
 BASE_DIR = Path(__file__).resolve().parents[3]
 
 
@@ -27,12 +28,31 @@ class Settings(BaseSettings):
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
     QDRANT_API_KEY: str
-
-    # Ollama (LLM generation)
-    OLLAMA_BASE_URL: str
-    OLLAMA_CHAT_MODEL: str = "qwen3:4b"
     QDRANT_COLLECTION_NAME: str = "odinforce_chunks"
     EMBEDDING_DIMENSION: int = 384
+
+    # LLM configuration
+    LLM_MODEL: str = "ollama_chat/qwen3:4b"
+    LLM_API_KEY: str | None = None
+    LLM_API_BASE: str | None = None
+
+    # Generation limits
+    LLM_MAX_TOKENS: int = 2048
+    LLM_QUERY_REWRITE_MAX_TOKENS: int = 128
+    LLM_TIMEOUT_SECONDS: float = 120.0
+    LLM_NUM_RETRIES: int = 2
+
+    # LiteLLM completion parameters.
+    # These are JSON objects configured through the environment.
+    LLM_COMPLETION_PARAMS: dict[str, Any] = Field(
+        default_factory=dict,
+    )
+
+    # Additional parameters for query rewriting.
+    # These override matching keys in LLM_COMPLETION_PARAMS.
+    LLM_QUERY_REWRITE_PARAMS: dict[str, Any] = Field(
+        default_factory=dict,
+    )
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

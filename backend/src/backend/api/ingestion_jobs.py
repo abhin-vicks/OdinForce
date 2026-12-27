@@ -1,21 +1,19 @@
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.db.dependencies import get_db_session
-from backend.models.ingestion_job import IngestionJob
+from backend.models.ingestion_job import (
+    IngestionJob,
+    IngestionJobStatus,
+    IngestionJobType,
+)
 from backend.models.source import Source
 from backend.schemas.ingestion_job import (
     IngestionJobCreate,
     IngestionJobResponse,
-)
-
-from uuid import UUID
-from sqlalchemy import select
-
-from backend.models.ingestion_job import (
-    IngestionJob,
-    IngestionJobStatus,
 )
 
 
@@ -44,6 +42,7 @@ async def create_ingestion_job(
 
     job = IngestionJob(
         source_id=payload.source_id,
+        job_type=IngestionJobType.SOURCE.value,
         status=IngestionJobStatus.PENDING.value,
     )
 
@@ -74,6 +73,7 @@ async def list_ingestion_jobs(
 
     return result.scalars().all()
 
+
 @router.get(
     "/{job_id}",
     response_model=IngestionJobResponse,
@@ -86,7 +86,7 @@ async def get_ingestion_job(
 
     if job is None:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Ingestion job not found.",
         )
 

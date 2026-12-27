@@ -1,13 +1,23 @@
-
 import uuid
+
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base
+
 
 class IngestionJobStatus(StrEnum):
     PENDING = "pending"
@@ -15,8 +25,33 @@ class IngestionJobStatus(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
 
+
+class IngestionJobType(StrEnum):
+    SOURCE = "source"
+    PAGE = "page"
+
+
+ACTIVE_PAGE_JOB_INDEX_PREDICATE = (
+    "job_type = 'page' "
+    "AND target_url IS NOT NULL "
+    "AND status IN ('pending', 'running')"
+)
+
+
 class IngestionJob(Base):
     __tablename__ = "ingestion_jobs"
+
+    __table_args__ = (
+        Index(
+            "uq_ingestion_jobs_active_page_url",
+            "source_id",
+            "target_url",
+            unique=True,
+            postgresql_where=text(
+                ACTIVE_PAGE_JOB_INDEX_PREDICATE
+            ),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -35,9 +70,22 @@ class IngestionJob(Base):
         index=True,
     )
 
+    job_type: Mapped[str] = mapped_column(
+        String(20),
+        default=IngestionJobType.SOURCE.value,
+        server_default=IngestionJobType.SOURCE.value,
+        nullable=False,
+    )
+
+    target_url: Mapped[str | None] = mapped_column(
+        String(2048),
+        nullable=True,
+    )
+
     status: Mapped[str] = mapped_column(
         String(50),
         default=IngestionJobStatus.PENDING.value,
+        server_default=IngestionJobStatus.PENDING.value,
         nullable=False,
     )
 
