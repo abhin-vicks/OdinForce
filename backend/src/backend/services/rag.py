@@ -1,5 +1,5 @@
-
 import logging
+from collections.abc import Awaitable, Callable
 
 from qdrant_client import AsyncQdrantClient
 
@@ -10,6 +10,7 @@ from backend.services.vector_store import search_chunks
 
 
 logger = logging.getLogger(__name__)
+ProgressCallback = Callable[[dict], Awaitable[None]]
 
 
 SYSTEM_PROMPT = """
@@ -33,73 +34,57 @@ Retrieved context:
 """
 
 
+async def _emit(callback: ProgressCallback | None, event_id: str, label: str, detail: str, state: str) -> None:
+    if callback is not None:
+        await callback({"id": event_id, "label": label, "detail": detail, "state": state})
+
+
 async def answer_question(
     qdrant: AsyncQdrantClient,
     question: str,
     embedding_service: EmbeddingService,
     retrieval_limit: int = 5,
     conversation_history: list[dict] | None = None,
+    progress_callback: ProgressCallback | None = None,
 ) -> dict:
-    logger.info(
-        "Starting RAG pipeline: question=%r history_messages=%d",
-        question,
-        len(conversation_history or []),
-    )
+    logger.info("Starting RAG pipeline: question_characters=%d history_messages=%d", len(question), len(conversation_history or []))
 
-    # 1. Rewrite the question using conversation history.
+    await _emit(progress_callback, "understanding", "Understanding question", "Checking recent conversation turns for references and context.", "running")
     search_query = await rewrite_search_query(
         question=question,
         conversation_history=conversation_history,
     )
+    await _emit(progress_callback, "understanding", "Understanding question", "Question context is ready for retrieval.", "completed")
+    await _emit(progress_callback, "retrieval", "Searching universe knowledge", "Searching indexed Marvel and DC content for relevant passages.", "running")
 
-    logger.info(
-        "Retrieving chunks: query=%r limit=%d",
-        search_query,
-        retrieval_limit,
-    )
-
-    # 2. Retrieve chunks using the rewritten query.
+    logger.info("Retrieving chunks: query_characters=%d limit=%d", len(search_query), retrieval_limit)
     search_results = await search_chunks(
         qdrant=qdrant,
         query=search_query,
         embedding_service=embedding_service,
         limit=retrieval_limit,
     )
+    await _emit(progress_callback, "retrieval", "Searching universe knowledge", f"Vector search returned {len(search_results)} candidate passages.", "completed")
 
     if not search_results:
-        logger.warning(
-            "RAG retrieval returned no results: query=%r",
-            search_query,
-        )
+        logger.warning("RAG retrieval returned no results")
+        await _emit(progress_callback, "evidence", "Checking available evidence", "No matching passages were returned from the knowledge index.", "completed")
         return {
             "answer": "I couldn't find relevant information to answer that question.",
             "sources": [],
         }
 
-    logger.info(
-        "Qdrant returned %d results.",
-        len(search_results),
-    )
-
-    # 3. Build context from retrieved chunks.
     context_parts = []
     sources = []
-
+    source_titles = []
     for index, point in enumerate(search_results, start=1):
         payload = point.payload or {}
         chunk_text = payload.get("text", "")
-
         if not chunk_text:
-            logger.warning(
-                "Retrieved point has no text: point_id=%s",
-                point.id,
-            )
+            logger.warning("Retrieved point has no text: point_id=%s", point.id)
             continue
 
-        context_parts.append(
-            f"[Source {index}]\n{chunk_text}"
-        )
-
+        context_parts.append(f"[Source {index}]\n{chunk_text}")
         sources.append({
             "chunk_id": str(point.id),
             "document_id": payload.get("document_id"),
@@ -113,77 +98,34 @@ async def answer_question(
             "end_seconds": payload.get("end_seconds"),
             "timestamp_url": payload.get("timestamp_url"),
         })
-
+        title = payload.get("document_title")
+        if title and title not in source_titles:
+            source_titles.append(title)
         logger.info(
-            "Retrieved source: rank=%d chunk_id=%s document_id=%s "
-            "chunk_index=%s score=%.4f text_preview=%r",
-            index,
-            point.id,
-            payload.get("document_id"),
-            payload.get("chunk_index"),
-            point.score or 0.0,
-            chunk_text[:200],
+            "Retrieved source: rank=%d chunk_id=%s document_id=%s chunk_index=%s score=%.4f",
+            index, point.id, payload.get("document_id"), payload.get("chunk_index"), point.score or 0.0,
         )
 
     if not sources:
-        logger.warning(
-            "Retrieved results contained no usable text: query=%r",
-            search_query,
-        )
-        return {
-            "answer": "I couldn't find usable text in the retrieved results.",
-            "sources": [],
-        }
+        await _emit(progress_callback, "evidence", "Checking available evidence", "The retrieved passages did not contain usable text.", "completed")
+        return {"answer": "I couldn't find usable text in the retrieved results.", "sources": []}
 
-    # 4. Build the system prompt with retrieved context.
+    await _emit(progress_callback, "evidence", "Reviewing retrieved evidence", f"Using {len(sources)} passages from {len(source_titles)} distinct document(s).", "completed")
     context = "\n\n".join(context_parts)
     system_prompt = SYSTEM_PROMPT.format(context=context)
-
-    logger.info(
-        "Built retrieved context: source_count=%d context_characters=%d",
-        len(sources),
-        len(context),
-    )
-
-    # 5. Add recent conversation history.
-    messages = [
-        {
-            "role": "system",
-            "content": system_prompt,
-        }
-    ]
+    messages = [{"role": "system", "content": system_prompt}]
 
     for message in (conversation_history or [])[-10:]:
         role = message.get("role")
         content = message.get("content", "").strip()
-
         if role in {"user", "assistant"} and content:
-            messages.append({
-                "role": role,
-                "content": content,
-            })
+            messages.append({"role": role, "content": content})
 
-    # 6. Add the original question.
-    messages.append({
-        "role": "user",
-        "content": question,
-    })
-
-    logger.info(
-        "Generating RAG answer: model_messages=%d",
-        len(messages),
-    )
-
+    messages.append({"role": "user", "content": question})
+    await _emit(progress_callback, "generation", "Preparing grounded answer", f"Sending the question and {len(sources)} retrieved passages to the language model.", "running")
+    logger.info("Generating RAG answer: model_messages=%d", len(messages))
     answer = await generate_response(messages)
+    await _emit(progress_callback, "generation", "Preparing grounded answer", "The answer has been generated from the retrieved context.", "completed")
 
-    logger.info(
-        "RAG answer generated: answer_characters=%d sources=%d",
-        len(answer),
-        len(sources),
-    )
-
-    # 7. Return the answer and supporting sources.
-    return {
-        "answer": answer,
-        "sources": sources,
-    }
+    logger.info("RAG answer generated: answer_characters=%d sources=%d", len(answer), len(sources))
+    return {"answer": answer, "sources": sources}

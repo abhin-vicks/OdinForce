@@ -1,11 +1,18 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 
+class ChatHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=6000)
+
+
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=1)
+    question: str = Field(min_length=1, max_length=4000)
     retrieval_limit: int = Field(default=5, ge=1, le=10)
+    conversation_history: list[ChatHistoryMessage] = Field(default_factory=list, max_length=10)
 
 
 class ChatSource(BaseModel):

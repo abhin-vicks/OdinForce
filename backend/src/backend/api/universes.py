@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.db.dependencies import get_db_session
+from backend.services.admin import require_admin
 from backend.models import Universe
 
 router = APIRouter(
@@ -43,6 +44,7 @@ async def list_universes(
 @router.post("", response_model=UniverseResponse, status_code=201)
 async def create_universe(
     universe_data: UniverseCreate,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     universe = Universe(

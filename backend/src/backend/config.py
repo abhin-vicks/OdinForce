@@ -16,6 +16,15 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
     API_PREFIX: str = "/api/v1"
+    CORS_ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    AUTH_GUEST_IDLE_MINUTES: int = Field(default=30, gt=0)
+    AUTH_GUEST_MAX_HOURS: int = Field(default=12, gt=0)
+    AUTH_USER_IDLE_HOURS: int = Field(default=12, gt=0)
+    AUTH_USER_REMEMBER_IDLE_DAYS: int = Field(default=7, gt=0)
+    AUTH_USER_MAX_DAYS: int = Field(default=30, gt=0)
+    ADMIN_API_KEY: str | None = Field(default=None, min_length=32)
+    AUTH_COOKIE_SECURE: bool | None = None
+    AUTH_COOKIE_SAMESITE: str = "lax"
 
     # PostgreSQL
     POSTGRES_HOST: str = "localhost"

@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import {
-    Atom,
+    Zap,
     ChevronDown,
     ChevronUp,
     Copy,
@@ -121,7 +121,7 @@ function ChatMessage({ message }: ChatMessageProps) {
         <article className={`message-row ${isAssistant ? 'assistant' : 'user'}`}>
             {isAssistant && (
                 <div className="message-avatar assistant-avatar">
-                    <Atom size={18} />
+                    <Zap size={18} />
                 </div>
             )}
 

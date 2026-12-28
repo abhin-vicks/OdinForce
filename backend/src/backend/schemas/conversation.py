@@ -25,7 +25,7 @@ class ConversationResponse(BaseModel):
 
 
 class ConversationMessageRequest(BaseModel):
-    question: str = Field(min_length=1)
+    question: str = Field(min_length=1, max_length=4000)
     retrieval_limit: int = Field(default=5, ge=1, le=10)
 
 

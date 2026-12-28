@@ -23,3 +23,7 @@ __all__ = [
     "Conversation",
     "Message",
 ]
+from backend.models.user import User
+from backend.models.auth_session import AuthSession
+
+__all__.extend(["User", "AuthSession"])

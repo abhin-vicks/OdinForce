@@ -15,6 +15,7 @@ dependencies = [
     "litellm>=1.115.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pwdlib[argon2]>=0.3.0,<1.0.0",
     "qdrant-client>=1.15,<1.16",
     "sentence-transformers>=6.3.0",
     "sqlalchemy[asyncio]>=2.1.10",

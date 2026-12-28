@@ -1,4 +1,5 @@
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -22,7 +23,9 @@ from backend.api.ingestion_jobs import router as ingestion_jobs_router
 from backend.api.chat import router as chat_router
 from backend.ingestion.embeddings import EmbeddingService
 from backend.api.conversations import router as conversations_router
+from backend.api.auth import router as auth_router
 from backend.logging_config import configure_logging
+from backend.services.auth import cleanup_expired_sessions
 
 configure_logging()
 
@@ -43,10 +46,27 @@ async def lifespan(app: FastAPI):
     app.state.qdrant_client = qdrant_client
     app.state.embedding_service = embedding_service
 
+    async def session_maintenance() -> None:
+        while True:
+            await asyncio.sleep(900)
+            try:
+                removed = await cleanup_expired_sessions(postgres_session_factory)
+                if removed:
+                    import logging
+                    logging.getLogger(__name__).info("Removed %d expired browser sessions", removed)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Browser session cleanup failed")
+
+    cleanup_task = asyncio.create_task(session_maintenance())
     try:
         yield
     finally:
-        # Clean up resources during application shutdown
+        cleanup_task.cancel()
+        try:
+            await cleanup_task
+        except asyncio.CancelledError:
+            pass
         await postgres_engine.dispose()
         await qdrant_client.close()
 
@@ -60,13 +80,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=[origin.strip() for origin in settings.CORS_ALLOWED_ORIGINS.split(',') if origin.strip()],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "X-Admin-API-Key", "Accept"],
 )
 
 app.include_router(
@@ -90,6 +107,8 @@ app.include_router(
     conversations_router,
     prefix=settings.API_PREFIX,
 )
+
+app.include_router(auth_router, prefix=settings.API_PREFIX)
 
 app.include_router(sources_router, prefix=settings.API_PREFIX)
 

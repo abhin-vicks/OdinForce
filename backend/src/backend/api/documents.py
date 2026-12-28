@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.db.dependencies import get_db_session
 from backend.models import Document
 from backend.schemas.document import DocumentCreate, DocumentResponse
+from backend.services.admin import require_admin
 
 
 router = APIRouter(
@@ -17,6 +18,7 @@ router = APIRouter(
 @router.post("", response_model=DocumentResponse, status_code=201)
 async def create_document(
     document_data: DocumentCreate,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     document = Document(

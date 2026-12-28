@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowUp, Paperclip, Sparkles } from 'lucide-react'
+import { ArrowUp, Sparkles } from 'lucide-react'
 
 interface ChatInputProps {
   onSend: (message: string) => void
@@ -7,20 +7,13 @@ interface ChatInputProps {
   disabled?: boolean
 }
 
-function ChatInput({
-  onSend,
-  isLoading,
-  disabled = false,
-}: ChatInputProps) {
+function ChatInput({ onSend, isLoading, disabled = false }: ChatInputProps) {
   const [message, setMessage] = useState('')
-
   const canSend = message.trim().length > 0 && !isLoading && !disabled
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-
     if (!canSend) return
-
     onSend(message.trim())
     setMessage('')
   }
@@ -47,16 +40,6 @@ function ChatInput({
 
         <div className="chat-input-toolbar">
           <div className="chat-input-tools">
-            <button
-              type="button"
-              className="chat-tool-button"
-              aria-label="Attach a file"
-              disabled
-              title="File attachments coming soon"
-            >
-              <Paperclip size={17} />
-            </button>
-
             <span className="chat-input-hint">
               <Sparkles size={13} />
               Answers grounded in your knowledge base
@@ -69,11 +52,7 @@ function ChatInput({
             disabled={!canSend}
             aria-label="Send message"
           >
-            {isLoading ? (
-              <span className="chat-send-loader" />
-            ) : (
-              <ArrowUp size={19} />
-            )}
+            <ArrowUp size={19} />
           </button>
         </div>
       </form>

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.db.dependencies import get_db_session
+from backend.services.admin import require_admin
 from backend.models.ingestion_job import (
     IngestionJob,
     IngestionJobStatus,
@@ -30,6 +31,7 @@ router = APIRouter(
 )
 async def create_ingestion_job(
     payload: IngestionJobCreate,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     source = await session.get(Source, payload.source_id)
@@ -60,6 +62,7 @@ async def create_ingestion_job(
 async def list_ingestion_jobs(
     limit: int = 20,
     offset: int = 0,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     statement = (
@@ -80,6 +83,7 @@ async def list_ingestion_jobs(
 )
 async def get_ingestion_job(
     job_id: UUID,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     job = await session.get(IngestionJob, job_id)

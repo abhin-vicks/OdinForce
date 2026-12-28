@@ -1,7 +1,7 @@
 
 import {
     ArrowUpRight,
-    Atom,
+    Zap,
     BookOpen,
     GitBranch,
     Shield,
@@ -49,7 +49,7 @@ import {
       <div className="welcome-screen">
         <div className="welcome-content">
           <div className="welcome-emblem">
-            <Atom size={31} strokeWidth={1.4} />
+            <Zap size={31} strokeWidth={1.4} />
             <span className="emblem-orbit" />
           </div>
   
@@ -114,4 +114,3 @@ import {
   }
   
   export default WelcomeScreen
-  

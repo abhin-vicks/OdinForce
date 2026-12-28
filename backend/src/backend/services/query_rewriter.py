@@ -98,26 +98,16 @@ async def rewrite_search_query(
             or "\n" in rewritten_query
             or len(rewritten_query) > 200
         ):
-            logger.warning(
-                "Invalid query rewrite. Original question: %r",
-                question,
-            )
+            logger.warning("Invalid query rewrite; using original question (characters=%d)", len(question))
             return question
 
         rewritten_query = rewritten_query.strip('"').strip("'")
         rewritten_query = rewritten_query or question
 
-        logger.info(
-            "Query rewritten: original=%r rewritten=%r",
-            question,
-            rewritten_query,
-        )
+        logger.info("Query rewrite completed: original_characters=%d rewritten_characters=%d", len(question), len(rewritten_query))
 
         return rewritten_query
 
     except Exception:
-        logger.exception(
-            "Query rewriting failed. Using original question: %r",
-            question,
-        )
+        logger.exception("Query rewriting failed; using original question (characters=%d)", len(question))
         return question

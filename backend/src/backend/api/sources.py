@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.db.dependencies import get_db_session
+from backend.services.admin import require_admin
 from backend.models import Source
 from backend.schemas.source import (SourceCreate, SourceResponse, SourceStatusUpdate)
 from uuid import UUID
@@ -19,6 +20,7 @@ router = APIRouter(
 @router.post("", response_model=SourceResponse, status_code=201)
 async def create_source(
     source_data: SourceCreate,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     source = Source(
@@ -78,6 +80,7 @@ async def get_source(
 async def update_source_status(
     source_id: UUID,
     status_data: SourceStatusUpdate,
+    _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
     result = await session.execute(
