@@ -15,6 +15,7 @@ from backend.config import get_settings
 from backend.models.auth_session import AuthSession
 from backend.models.conversation import Conversation
 from backend.models.user import User
+from backend.services.rate_limiter import enforce_guest_session_creation
 
 SESSION_COOKIE_NAME = "odinforce_session"
 CSRF_COOKIE_NAME = "odinforce_csrf"
@@ -243,6 +244,10 @@ async def ensure_browser_session(request: Request, response: Response) -> dict:
                 _set_session_cookie(response, raw_token, principal.is_guest)
             _set_csrf_cookie(response, csrf_cookie, principal.is_guest)
         return _principal_payload(principal, csrf_cookie)
+
+    # Only a genuinely new guest identity consumes this quota. Existing
+    # sessions are not charged on every /auth/session refresh.
+    await enforce_guest_session_creation(request)
 
     async with request.app.state.postgres_session_factory() as db:
         # Remove an expired guest identity associated with this stale browser token.

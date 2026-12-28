@@ -17,6 +17,7 @@ from backend.services.auth import (
     set_authenticated_response,
     verify_password,
 )
+from backend.services.rate_limiter import enforce_login, enforce_registration
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -29,6 +30,7 @@ async def get_session(request: Request, response: Response):
 @router.post("/register", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
 async def register_account(data: RegisterRequest, request: Request, response: Response):
     await require_csrf(request)
+    await enforce_registration(request)
     principal = await require_current_principal(request)
     if not principal.is_guest:
         raise HTTPException(status_code=409, detail="This session already belongs to an account.")
@@ -61,6 +63,7 @@ async def register_account(data: RegisterRequest, request: Request, response: Re
 @router.post("/login", response_model=AuthSessionResponse)
 async def login_account(data: LoginRequest, request: Request, response: Response):
     await require_csrf(request)
+    await enforce_login(request, data.email)
     principal = await require_current_principal(request)
 
     async with request.app.state.postgres_session_factory() as db:

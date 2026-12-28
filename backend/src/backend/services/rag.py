@@ -46,14 +46,19 @@ async def answer_question(
     retrieval_limit: int = 5,
     conversation_history: list[dict] | None = None,
     progress_callback: ProgressCallback | None = None,
+    redis=None,
+    inference_tier: str = "account",
 ) -> dict:
     logger.info("Starting RAG pipeline: question_characters=%d history_messages=%d", len(question), len(conversation_history or []))
 
     await _emit(progress_callback, "understanding", "Understanding question", "Checking recent conversation turns for references and context.", "running")
-    search_query = await rewrite_search_query(
-        question=question,
-        conversation_history=conversation_history,
-    )
+    rewrite_kwargs = {
+        "question": question,
+        "conversation_history": conversation_history,
+    }
+    if redis is not None:
+        rewrite_kwargs.update(redis=redis, inference_tier=inference_tier)
+    search_query = await rewrite_search_query(**rewrite_kwargs)
     await _emit(progress_callback, "understanding", "Understanding question", "Question context is ready for retrieval.", "completed")
     await _emit(progress_callback, "retrieval", "Searching universe knowledge", "Searching indexed Marvel and DC content for relevant passages.", "running")
 
@@ -124,7 +129,14 @@ async def answer_question(
     messages.append({"role": "user", "content": question})
     await _emit(progress_callback, "generation", "Preparing grounded answer", f"Sending the question and {len(sources)} retrieved passages to the language model.", "running")
     logger.info("Generating RAG answer: model_messages=%d", len(messages))
-    answer = await generate_response(messages)
+    if redis is None:
+        answer = await generate_response(messages)
+    else:
+        answer = await generate_response(
+            messages,
+            redis=redis,
+            inference_tier=inference_tier,
+        )
     await _emit(progress_callback, "generation", "Preparing grounded answer", "The answer has been generated from the retrieved context.", "completed")
 
     logger.info("RAG answer generated: answer_characters=%d sources=%d", len(answer), len(sources))

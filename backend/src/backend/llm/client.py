@@ -1,20 +1,22 @@
-
 from typing import Literal
 
 from litellm import acompletion
 
 from backend.config import get_settings
+from backend.services.inference_limiter import inference_slot
 
 
 settings = get_settings()
-
 GenerationProfile = Literal["answer", "query_rewrite"]
+InferenceTier = Literal["guest", "account"]
 
 
 async def generate_response(
     messages: list[dict],
     *,
     profile: GenerationProfile = "answer",
+    redis=None,
+    inference_tier: InferenceTier = "account",
 ) -> str:
     # Shared parameters for all generation tasks.
     completion_params = dict(settings.LLM_COMPLETION_PARAMS)
@@ -24,16 +26,13 @@ async def generate_response(
         "answer": {},
         "query_rewrite": settings.LLM_QUERY_REWRITE_PARAMS,
     }
-
     completion_params.update(profile_overrides[profile])
 
-    # Token limits are configurable independently for each task.
     token_limits = {
         "answer": settings.LLM_MAX_TOKENS,
         "query_rewrite": settings.LLM_QUERY_REWRITE_MAX_TOKENS,
     }
 
-    # Common LiteLLM request configuration.
     request_params = {
         **completion_params,
         "model": settings.LLM_MODEL,
@@ -47,7 +46,20 @@ async def generate_response(
     if settings.LLM_API_BASE:
         request_params["api_base"] = settings.LLM_API_BASE
 
-    # The same completion interface handles every configured provider.
-    response = await acompletion(**request_params)
+    # The API always supplies its shared Redis client. Omitting Redis is kept
+    # for isolated unit tests and local scripts; production API calls cannot
+    # silently bypass the distributed limiter.
+    if redis is None:
+        if getattr(settings, "ENVIRONMENT", "development").lower() == "production":
+            from fastapi import HTTPException, status
+
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AI capacity protection is temporarily unavailable. Please try again.",
+            )
+        response = await acompletion(**request_params)
+    else:
+        async with inference_slot(redis, settings, inference_tier):
+            response = await acompletion(**request_params)
 
     return response.choices[0].message.content or ""

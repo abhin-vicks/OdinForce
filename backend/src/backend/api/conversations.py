@@ -21,6 +21,7 @@ from backend.schemas.conversation import (
     ConversationMessageResponse,
 )
 from backend.services.auth import Principal, require_account_principal, require_csrf
+from backend.services.rate_limiter import enforce_chat_request
 from backend.services.rag import answer_question
 
 
@@ -137,6 +138,8 @@ async def _generate_answer(request: Request, conversation_id: UUID, owner: Princ
         retrieval_limit=retrieval_limit,
         conversation_history=history,
         progress_callback=progress_callback,
+        redis=request.app.state.redis,
+        inference_tier="account",
     )
     return await _persist_assistant_message(request, conversation_id, owner, result)
 
@@ -149,6 +152,7 @@ async def stream_conversation_message(
 ):
     await require_csrf(request)
     owner = await require_account_principal(request)
+    await enforce_chat_request(request, owner)
     question = message_data.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="Question cannot be empty")
@@ -167,6 +171,12 @@ async def stream_conversation_message(
             await queue.put(("done", {"message": message.model_dump(mode="json")}))
         except asyncio.CancelledError:
             raise
+        except HTTPException as exc:
+            await queue.put(("error", {
+                "detail": exc.detail,
+                "status_code": exc.status_code,
+                "retry_after": (exc.headers or {}).get("Retry-After"),
+            }))
         except Exception:
             logger.exception("Streaming conversation response failed: conversation_id=%s", conversation_id)
             await queue.put(("error", {"detail": "OdinForce could not complete this response. Please try again."}))
@@ -208,6 +218,7 @@ async def send_conversation_message(
 ):
     await require_csrf(request)
     owner = await require_account_principal(request)
+    await enforce_chat_request(request, owner)
     question = message_data.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="Question cannot be empty")
@@ -218,5 +229,7 @@ async def send_conversation_message(
         embedding_service=request.app.state.embedding_service,
         retrieval_limit=message_data.retrieval_limit,
         conversation_history=history,
+        redis=request.app.state.redis,
+        inference_tier="account",
     )
     return await _persist_assistant_message(request, conversation_id, owner, result)

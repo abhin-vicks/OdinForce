@@ -1,13 +1,15 @@
-
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parents[3]
+
+_LOCAL_REDIS_PASSWORD = "odinforce-local-redis-password"
+_LOCAL_RATE_LIMIT_SECRET = "odinforce-local-rate-limit-secret-change-before-production"
 
 
 class Settings(BaseSettings):
@@ -33,6 +35,26 @@ class Settings(BaseSettings):
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
 
+    # Redis
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = Field(default=6379, ge=1, le=65535)
+    REDIS_DB: int = Field(default=0, ge=0)
+    REDIS_PASSWORD: str = Field(default=_LOCAL_REDIS_PASSWORD, min_length=16)
+    REDIS_SOCKET_TIMEOUT_SECONDS: float = Field(default=2.0, gt=0)
+    RATE_LIMIT_HMAC_SECRET: str = Field(
+        default=_LOCAL_RATE_LIMIT_SECRET,
+        min_length=32,
+    )
+
+    # Worker coordination. PostgreSQL is still the durable job queue;
+    # Redis Pub/Sub only wakes workers that may have work to claim.
+    INGESTION_JOBS_CHANNEL: str = "ingestion:jobs:available"
+    WORKER_POLL_INTERVAL_SECONDS: int = Field(default=30, ge=1)
+    WORKER_RECOVERY_INTERVAL_SECONDS: int = Field(default=60, ge=1)
+    WORKER_HEARTBEAT_INTERVAL_SECONDS: int = Field(default=30, ge=1)
+    WORKER_STALE_JOB_THRESHOLD_SECONDS: int = Field(default=120, ge=1)
+    WORKER_REDIS_RECONNECT_INTERVAL_SECONDS: int = Field(default=5, ge=1)
+
     # Qdrant
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
@@ -50,21 +72,31 @@ class Settings(BaseSettings):
     LLM_QUERY_REWRITE_MAX_TOKENS: int = 128
     LLM_TIMEOUT_SECONDS: float = 120.0
     LLM_NUM_RETRIES: int = 2
+    LLM_CONCURRENCY_GLOBAL: int = Field(default=2, ge=1)
+    LLM_CONCURRENCY_GUEST: int = Field(default=1, ge=1)
+    LLM_CONCURRENCY_ACCOUNT: int = Field(default=2, ge=1)
+    LLM_CONCURRENCY_LEASE_SECONDS: int = Field(default=420, ge=60)
 
-    # Local video transcription (faster-whisper CPU int8).
+    # Local video transcription
     VIDEO_WHISPER_MODEL_SIZE: str = "small"
 
-    # LiteLLM completion parameters.
-    # These are JSON objects configured through the environment.
-    LLM_COMPLETION_PARAMS: dict[str, Any] = Field(
-        default_factory=dict,
-    )
+    # LiteLLM completion parameters
+    LLM_COMPLETION_PARAMS: dict[str, Any] = Field(default_factory=dict)
+    LLM_QUERY_REWRITE_PARAMS: dict[str, Any] = Field(default_factory=dict)
 
-    # Additional parameters for query rewriting.
-    # These override matching keys in LLM_COMPLETION_PARAMS.
-    LLM_QUERY_REWRITE_PARAMS: dict[str, Any] = Field(
-        default_factory=dict,
-    )
+    @model_validator(mode="after")
+    def validate_production_secrets_and_worker_timings(self):
+        if self.ENVIRONMENT.lower() == "production":
+            if self.REDIS_PASSWORD == _LOCAL_REDIS_PASSWORD or self.REDIS_PASSWORD.lower().startswith(("replace-", "change-me")):
+                raise ValueError("Set a unique REDIS_PASSWORD in production.")
+            if self.RATE_LIMIT_HMAC_SECRET == _LOCAL_RATE_LIMIT_SECRET or self.RATE_LIMIT_HMAC_SECRET.lower().startswith(("replace-", "change-me")):
+                raise ValueError("Set a unique RATE_LIMIT_HMAC_SECRET in production.")
+        if self.WORKER_STALE_JOB_THRESHOLD_SECONDS <= 2 * self.WORKER_HEARTBEAT_INTERVAL_SECONDS:
+            raise ValueError(
+                "WORKER_STALE_JOB_THRESHOLD_SECONDS must be greater than "
+                "twice WORKER_HEARTBEAT_INTERVAL_SECONDS."
+            )
+        return self
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

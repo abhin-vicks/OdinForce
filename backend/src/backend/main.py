@@ -1,10 +1,10 @@
-
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.config import get_settings
 from backend.db.postgres import (
@@ -12,10 +12,7 @@ from backend.db.postgres import (
     create_postgres_engine,
     create_session_factory,
 )
-from backend.db.qdrant import (
-    check_qdrant_connection,
-    create_qdrant_client,
-)
+from backend.db.qdrant import check_qdrant_connection, create_qdrant_client
 from backend.api.universes import router as universes_router
 from backend.api.documents import router as documents_router
 from backend.api.sources import router as sources_router
@@ -26,50 +23,64 @@ from backend.api.conversations import router as conversations_router
 from backend.api.auth import router as auth_router
 from backend.logging_config import configure_logging
 from backend.services.auth import cleanup_expired_sessions
+from backend.services.rate_limiter import RateLimiter
+from backend.services.redis import check_redis_connection, create_redis_client
 
 configure_logging()
 
-
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create database clients during application startup
-    postgres_engine = create_postgres_engine(settings)
-    postgres_session_factory = create_session_factory(postgres_engine)
-    qdrant_client = create_qdrant_client(settings)
-    embedding_service = EmbeddingService()
+    postgres_engine = None
+    qdrant_client = None
+    redis_client = None
+    cleanup_task = None
 
-    app.state.postgres_engine = postgres_engine
-    app.state.postgres_session_factory = postgres_session_factory
-    app.state.qdrant_client = qdrant_client
-    app.state.embedding_service = embedding_service
-
-    async def session_maintenance() -> None:
-        while True:
-            await asyncio.sleep(900)
-            try:
-                removed = await cleanup_expired_sessions(postgres_session_factory)
-                if removed:
-                    import logging
-                    logging.getLogger(__name__).info("Removed %d expired browser sessions", removed)
-            except Exception:
-                import logging
-                logging.getLogger(__name__).exception("Browser session cleanup failed")
-
-    cleanup_task = asyncio.create_task(session_maintenance())
     try:
+        postgres_engine = create_postgres_engine(settings)
+        qdrant_client = create_qdrant_client(settings)
+        redis_client = create_redis_client(settings)
+        postgres_session_factory = create_session_factory(postgres_engine)
+
+        app.state.postgres_engine = postgres_engine
+        app.state.postgres_session_factory = postgres_session_factory
+        app.state.qdrant_client = qdrant_client
+        app.state.redis = redis_client
+        app.state.rate_limiter = RateLimiter(
+            redis_client=redis_client,
+            hmac_secret=settings.RATE_LIMIT_HMAC_SECRET,
+            environment=settings.ENVIRONMENT,
+        )
+        app.state.embedding_service = EmbeddingService()
+
+        async def session_maintenance() -> None:
+            while True:
+                await asyncio.sleep(900)
+                try:
+                    removed = await cleanup_expired_sessions(postgres_session_factory)
+                    if removed:
+                        logger.info("Removed %d expired browser sessions", removed)
+                except Exception:
+                    logger.exception("Browser session cleanup failed")
+
+        cleanup_task = asyncio.create_task(session_maintenance())
         yield
     finally:
-        cleanup_task.cancel()
-        try:
-            await cleanup_task
-        except asyncio.CancelledError:
-            pass
-        await postgres_engine.dispose()
-        await qdrant_client.close()
-
+        if cleanup_task is not None:
+            cleanup_task.cancel()
+            try:
+                await cleanup_task
+            except asyncio.CancelledError:
+                pass
+        if redis_client is not None:
+            await redis_client.aclose()
+        if postgres_engine is not None:
+            await postgres_engine.dispose()
+        if qdrant_client is not None:
+            await qdrant_client.close()
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -84,33 +95,17 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-CSRF-Token", "X-Admin-API-Key", "Accept"],
+    expose_headers=["Retry-After"],
 )
 
-app.include_router(
-    universes_router,
-    prefix=settings.API_PREFIX,
-)
-
-app.include_router(
-    documents_router,
-    prefix=settings.API_PREFIX,
-)
-
-app.include_router(
-    ingestion_jobs_router,
-    prefix=settings.API_PREFIX,
-)
-
+app.include_router(universes_router, prefix=settings.API_PREFIX)
+app.include_router(documents_router, prefix=settings.API_PREFIX)
+app.include_router(ingestion_jobs_router, prefix=settings.API_PREFIX)
 app.include_router(chat_router, prefix=settings.API_PREFIX)
-
-app.include_router(
-    conversations_router,
-    prefix=settings.API_PREFIX,
-)
-
+app.include_router(conversations_router, prefix=settings.API_PREFIX)
 app.include_router(auth_router, prefix=settings.API_PREFIX)
-
 app.include_router(sources_router, prefix=settings.API_PREFIX)
+
 
 @app.get("/health")
 async def health_check():
@@ -142,18 +137,16 @@ async def readiness_check():
     except Exception:
         dependencies["qdrant"] = "unhealthy"
 
-    is_ready = all(
-        status == "healthy"
-        for status in dependencies.values()
-    )
+    try:
+        await check_redis_connection(app.state.redis)
+        dependencies["redis"] = "healthy"
+    except Exception:
+        dependencies["redis"] = "unhealthy"
 
+    is_ready = all(status == "healthy" for status in dependencies.values())
     response = {
         "status": "ready" if is_ready else "not_ready",
         "service": settings.APP_NAME,
         "dependencies": dependencies,
     }
-
-    return JSONResponse(
-        content=response,
-        status_code=200 if is_ready else 503,
-    )
+    return JSONResponse(content=response, status_code=200 if is_ready else 503)
