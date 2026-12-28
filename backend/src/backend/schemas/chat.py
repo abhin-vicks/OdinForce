@@ -14,6 +14,12 @@ class ChatSource(BaseModel):
     chunk_index: int
     score: float
     text: str
+    document_title: str | None = None
+    source_uri: str | None = None
+    media_type: str | None = None
+    start_seconds: float | None = None
+    end_seconds: float | None = None
+    timestamp_url: str | None = None
 
 
 class ChatResponse(BaseModel):

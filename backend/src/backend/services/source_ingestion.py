@@ -17,6 +17,7 @@ from backend.ingestion.sources.mediawiki import (
     discover_mediawiki_page_urls,
 )
 from backend.services.documents import ingest_text_document
+from backend.ingestion.video import canonicalize_curated_video_url
 from backend.services.ingestion_jobs import enqueue_page_jobs
 
 
@@ -84,6 +85,25 @@ async def ingest_source(
         source.source_type,
         source.base_uri,
     )
+
+    if source.source_type == "video":
+        video_url = canonicalize_curated_video_url(source.base_uri)
+        jobs_created = await enqueue_page_jobs(
+            session=db,
+            source_id=source.id,
+            page_urls=[video_url],
+        )
+        logger.info(
+            "Curated video discovery completed: source=%s jobs_created=%s",
+            source.name,
+            jobs_created,
+        )
+        return [{
+            "status": "discovered",
+            "urls_discovered": 1,
+            "jobs_created": jobs_created,
+            "already_queued": 1 - jobs_created,
+        }]
 
     if source.source_type == "text":
         files = discover_text_files(source.base_uri)

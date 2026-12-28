@@ -49,9 +49,13 @@ async def index_document_chunks(
     document_id: UUID,
     chunks: list[str],
     embedding_service: EmbeddingService,
+    chunk_metadata: list[dict] | None = None,
 ) -> int:
     if not chunks:
         return 0
+
+    if chunk_metadata is not None and len(chunk_metadata) != len(chunks):
+        raise ValueError("Chunk metadata count must match chunk count.")
 
     document = await db.get(Document, document_id)
 
@@ -88,6 +92,10 @@ async def index_document_chunks(
             )
             db.add(record)
 
+        if chunk_metadata is not None:
+            metadata = chunk_metadata[index]
+            record.start_seconds = metadata.get("start_seconds")
+            record.end_seconds = metadata.get("end_seconds")
         chunk_records.append(record)
 
     stale_records = [
@@ -138,6 +146,15 @@ async def index_document_chunks(
             "chunk_index": record.chunk_index,
             "text": chunk,
         }
+
+        if record.start_seconds is not None:
+            payload["start_seconds"] = record.start_seconds
+        if record.end_seconds is not None:
+            payload["end_seconds"] = record.end_seconds
+        if document.media_type == "video" and record.start_seconds is not None:
+            payload["timestamp_url"] = (
+                f"{document.source_uri}&t={int(record.start_seconds)}s"
+            )
 
         heading = _extract_section_heading(chunk)
 

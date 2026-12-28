@@ -20,6 +20,8 @@ from backend.services.documents import (
     ingest_mediawiki_document,
     ingest_web_document,
 )
+from backend.services.video_document_ingestion import ingest_video_document
+from backend.ingestion.video import validate_curated_video_page_url
 from backend.services.source_ingestion import (
     ingest_source,
     validate_source_page_url,
@@ -98,12 +100,21 @@ async def execute_job(
                     f"Page ingestion job has no target URL: {job_id}"
                 )
 
-            page_url = validate_source_page_url(
-                source,
-                job.target_url,
-            )
+            if source.source_type == "video":
+                page_url = validate_curated_video_page_url(
+                    source.base_uri,
+                    job.target_url,
+                )
+                result = await ingest_video_document(
+                    db=session,
+                    qdrant=qdrant,
+                    source=source,
+                    page_url=page_url,
+                    embedding_service=embedding_service,
+                )
 
-            if source.source_type == "mediawiki":
+            elif source.source_type == "mediawiki":
+                page_url = validate_source_page_url(source, job.target_url)
                 result = await ingest_mediawiki_document(
                     db=session,
                     qdrant=qdrant,
@@ -113,6 +124,7 @@ async def execute_job(
                 )
 
             elif source.source_type == "website":
+                page_url = validate_source_page_url(source, job.target_url)
                 result = await ingest_web_document(
                     db=session,
                     qdrant=qdrant,

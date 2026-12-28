@@ -76,6 +76,7 @@ async def _ingest_prepared_document(
     content_type: str,
     checksum: str,
     chunks: list[str],
+    chunk_metadata: list[dict] | None = None,
     description: str | None = None,
     language: str | None = None,
     original_filename: str | None = None,
@@ -158,6 +159,7 @@ async def _ingest_prepared_document(
             document_id=document_id,
             chunks=chunks,
             embedding_service=embedding_service,
+            chunk_metadata=chunk_metadata,
         )
 
         document = await db.get(Document, document_id)

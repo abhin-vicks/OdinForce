@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = 120.0
     LLM_NUM_RETRIES: int = 2
 
+    # Local video transcription (faster-whisper CPU int8).
+    VIDEO_WHISPER_MODEL_SIZE: str = "small"
+
     # LiteLLM completion parameters.
     # These are JSON objects configured through the environment.
     LLM_COMPLETION_PARAMS: dict[str, Any] = Field(

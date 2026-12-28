@@ -106,6 +106,12 @@ async def answer_question(
             "chunk_index": payload.get("chunk_index"),
             "score": point.score,
             "text": chunk_text,
+            "document_title": payload.get("document_title"),
+            "source_uri": payload.get("source_uri"),
+            "media_type": payload.get("media_type"),
+            "start_seconds": payload.get("start_seconds"),
+            "end_seconds": payload.get("end_seconds"),
+            "timestamp_url": payload.get("timestamp_url"),
         })
 
         logger.info(

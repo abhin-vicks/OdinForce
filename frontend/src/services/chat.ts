@@ -12,6 +12,12 @@ export interface ChatApiSource {
   chunk_index: number
   score: number
   text: string
+  document_title?: string | null
+  source_uri?: string | null
+  media_type?: string | null
+  start_seconds?: number | null
+  end_seconds?: number | null
+  timestamp_url?: string | null
 }
 
 export interface ChatApiResponse {

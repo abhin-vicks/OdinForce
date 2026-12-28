@@ -182,7 +182,7 @@ def test_source_without_base_uri_is_rejected():
 def test_unsupported_source_type_is_rejected():
     source = Source(
         name="Unsupported Source",
-        source_type="video",
+        source_type="podcast",
         base_uri="https://example.com",
         is_active=True,
     )

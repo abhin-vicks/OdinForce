@@ -862,3 +862,215 @@
   font-size: 11px;
   line-height: 1.6;
 }
+
+/* =========================================
+   VIDEO SOURCE PREVIEWS
+========================================= */
+
+.source-video-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.source-video-thumbnail {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--bg-primary);
+}
+
+.source-video-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 180ms ease;
+}
+
+.source-video-thumbnail:hover img {
+  transform: scale(1.05);
+}
+
+.source-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: white;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: background 180ms ease;
+}
+
+.source-video-thumbnail:hover .source-video-play {
+  background: #e53935;
+}
+
+.source-video-details {
+  min-width: 0;
+}
+
+.source-video-details .source-document-title {
+  display: block;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+.source-video-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.source-video-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  color: var(--accent-color);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.source-video-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .source-video-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .source-video-thumbnail {
+    max-width: 360px;
+  }
+}
+
+/* =========================================
+   ANSWER VIDEO RECOMMENDATIONS
+========================================= */
+
+.answer-video-suggestions {
+  margin-top: 18px;
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+.answer-video-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.answer-video-heading span:last-child {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.answer-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.answer-video-card {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.answer-video-card:hover {
+  border-color: var(--accent-color);
+  transform: translateY(-2px);
+}
+
+.answer-video-card-thumbnail {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg-primary);
+}
+
+.answer-video-card-thumbnail img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 180ms ease;
+}
+
+.answer-video-card:hover img {
+  transform: scale(1.04);
+}
+
+.answer-video-card-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: white;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.answer-video-card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+}
+
+.answer-video-card-details strong {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.answer-video-card-details span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-color);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .answer-video-grid {
+    grid-template-columns: 1fr;
+  }
+}

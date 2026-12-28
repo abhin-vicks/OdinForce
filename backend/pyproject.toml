@@ -22,6 +22,12 @@ dependencies = [
     "uvicorn[standard]>=0.58.0",
 ]
 
+[project.optional-dependencies]
+video = [
+    "av>=11,<19",
+    "faster-whisper>=1.1.0,<2",
+]
+
 [project.scripts]
 backend = "backend:main"
 
