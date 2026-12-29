@@ -25,5 +25,7 @@ __all__ = [
 ]
 from backend.models.user import User
 from backend.models.auth_session import AuthSession
+from backend.models.source_sync_run import SourceSyncRun
+from backend.models.source_sync_run_page import SourceSyncRunPage
 
-__all__.extend(["User", "AuthSession"])
+__all__.extend(["User", "AuthSession", "SourceSyncRun", "SourceSyncRunPage"])

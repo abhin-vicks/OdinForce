@@ -5,13 +5,17 @@ from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.ingestion.embeddings import EmbeddingService
-from backend.ingestion.sources.mediawiki import discover_mediawiki_page_urls
+from backend.ingestion.sources.mediawiki import (
+    MediaWikiDiscoveryResult,
+    discover_mediawiki_page_urls,
+)
 from backend.ingestion.sources.sitemap import discover_sitemap_urls, filter_sitemap_urls
 from backend.ingestion.sources.text import discover_text_files
 from backend.ingestion.video import canonicalize_curated_video_url
 from backend.models.source import Source
 from backend.services.documents import ingest_text_document
 from backend.services.ingestion_jobs import enqueue_page_jobs
+from backend.services.lifecycle import SourceInactiveError
 
 logger = logging.getLogger(__name__)
 MEDIAWIKI_MAX_PAGES = 100
@@ -25,7 +29,7 @@ def website_path_prefixes(base_uri: str) -> tuple[str, ...]:
 
 def validate_source_page_url(source: Source, page_url: str) -> str:
     if not source.is_active:
-        raise ValueError(f"Source is inactive: {source.name}")
+        raise SourceInactiveError(f"Source is inactive: {source.name}")
     if not source.base_uri:
         raise ValueError(f"Source has no configured location: {source.name}")
 
@@ -47,10 +51,11 @@ async def ingest_source(
     embedding_service: EmbeddingService,
     *,
     redis_client=None,
+    sync_run_id=None,
 ) -> list[dict]:
     """Discover a source and enqueue page-level work in PostgreSQL."""
     if not source.is_active:
-        raise ValueError(f"Source is inactive: {source.name}")
+        raise SourceInactiveError(f"Source is inactive: {source.name}")
     if not source.base_uri:
         raise ValueError(f"Source has no configured location: {source.name}")
 
@@ -61,6 +66,7 @@ async def ingest_source(
         source.base_uri,
     )
 
+    discovery_complete = True
     if source.source_type == "video":
         page_urls = [canonicalize_curated_video_url(source.base_uri)]
     elif source.source_type == "text":
@@ -89,28 +95,33 @@ async def ingest_source(
                 f"No eligible webpage URLs discovered for source: {source.name}"
             )
     elif source.source_type == "mediawiki":
-        page_urls = await discover_mediawiki_page_urls(
+        discovery = await discover_mediawiki_page_urls(
             category_url=source.base_uri,
             max_pages=MEDIAWIKI_MAX_PAGES,
+            include_metadata=True,
         )
+        if isinstance(discovery, MediaWikiDiscoveryResult):
+            page_urls = discovery.urls
+            discovery_complete = discovery.complete
+        else:  # Defensive compatibility for custom discovery adapters.
+            page_urls = discovery
+            discovery_complete = len(page_urls) < MEDIAWIKI_MAX_PAGES
         if not page_urls:
             raise ValueError(f"No articles discovered for MediaWiki source: {source.name}")
     else:
         raise ValueError(f"Unsupported source type: {source.source_type}")
 
-    if redis_client is None:
-        jobs_created = await enqueue_page_jobs(
-            session=db,
-            source_id=source.id,
-            page_urls=page_urls,
-        )
-    else:
-        jobs_created = await enqueue_page_jobs(
-            session=db,
-            source_id=source.id,
-            page_urls=page_urls,
-            redis_client=redis_client,
-        )
+    enqueue_kwargs = {}
+    if redis_client is not None:
+        enqueue_kwargs["redis_client"] = redis_client
+    if sync_run_id is not None:
+        enqueue_kwargs["sync_run_id"] = sync_run_id
+    jobs_created = await enqueue_page_jobs(
+        session=db,
+        source_id=source.id,
+        page_urls=page_urls,
+        **enqueue_kwargs,
+    )
     logger.info(
         "Source discovery completed: source=%s type=%s urls=%s jobs_created=%s",
         source.name,
@@ -123,4 +134,5 @@ async def ingest_source(
         "urls_discovered": len(page_urls),
         "jobs_created": jobs_created,
         "already_queued": len(page_urls) - jobs_created,
+        "discovery_complete": discovery_complete,
     }]

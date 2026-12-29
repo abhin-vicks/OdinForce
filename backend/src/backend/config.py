@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     WORKER_HEARTBEAT_INTERVAL_SECONDS: int = Field(default=30, ge=1)
     WORKER_STALE_JOB_THRESHOLD_SECONDS: int = Field(default=120, ge=1)
     WORKER_REDIS_RECONNECT_INTERVAL_SECONDS: int = Field(default=5, ge=1)
+    WORKER_SOURCE_SCHEDULER_INTERVAL_SECONDS: int = Field(default=60, ge=1)
+    WORKER_SOURCE_SCHEDULER_BATCH_SIZE: int = Field(default=25, ge=1, le=500)
+    SOURCE_SYNC_FAILURE_BACKOFF_BASE_SECONDS: int = Field(default=300, ge=1)
+    SOURCE_SYNC_FAILURE_BACKOFF_MAX_SECONDS: int = Field(default=21600, ge=1)
 
     # Qdrant
     QDRANT_HOST: str = "localhost"

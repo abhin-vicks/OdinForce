@@ -1,11 +1,11 @@
 
 import hashlib
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urldefrag, urlsplit
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from qdrant_client import AsyncQdrantClient
 
@@ -17,7 +17,10 @@ from backend.ingestion.embeddings import EmbeddingService
 from backend.ingestion.extractors.web import extract_web_content
 from backend.ingestion.sources.web import fetch_web_page
 from backend.ingestion.sources.mediawiki import fetch_mediawiki_page
-from backend.services.vector_store import index_document_chunks
+from backend.services.vector_store import (
+    index_document_chunks,
+    sync_document_active_payload_from_db,
+)
 
 
 WEB_CHUNK_SIZE = 500
@@ -85,6 +88,7 @@ async def _ingest_prepared_document(
     attribution: str | None = None,
     external_revision_id: int | None = None,
     external_revision_timestamp: datetime | None = None,
+    source_discovery_uri: str | None = None,
 ) -> dict:
     """Shared persistence and indexing logic."""
 
@@ -93,10 +97,15 @@ async def _ingest_prepared_document(
             f"No text chunks extracted from document: {source_uri}"
         )
 
+    discovery_uri = source_discovery_uri or source_uri
+    now = datetime.now(timezone.utc)
     result = await db.execute(
         select(Document).where(
             Document.source_id == source.id,
-            Document.source_uri == source_uri,
+            or_(
+                Document.source_uri == source_uri,
+                Document.source_discovery_uri == discovery_uri,
+            ),
         )
     )
 
@@ -107,12 +116,26 @@ async def _ingest_prepared_document(
         and document.checksum == checksum
         and document.status == "indexed"
     ):
+        document.source_discovery_uri = discovery_uri
+        document.last_seen_at = now
+        document.missing_discovery_count = 0
+        # A document automatically removed by reconciliation may be restored
+        # after a successful fetch. An admin-disabled document stays disabled.
+        if document.removal_confirmed_at is not None:
+            document.is_active = True
+        document.removal_confirmed_at = None
+        await db.commit()
+        # An unchanged document may have been deactivated by a previous
+        # reconciliation. Re-enable its existing vectors without re-embedding.
+        await sync_document_active_payload_from_db(db, qdrant, document.id)
+        await db.commit()
         return {
             "document_id": str(document.id),
             "filename": original_filename or title,
             "title": title,
             "source_uri": source_uri,
             "status": "skipped",
+            "sync_outcome": "unchanged",
             "chunks_indexed": 0,
         }
 
@@ -132,10 +155,14 @@ async def _ingest_prepared_document(
         "external_revision_timestamp": external_revision_timestamp,
     }
 
+    is_new_document = document is None
     if document is None:
         document = Document(
             source_id=source.id,
             source_uri=source_uri,
+            source_discovery_uri=discovery_uri,
+            last_seen_at=now,
+            missing_discovery_count=0,
             status="processing",
             **metadata,
         )
@@ -144,7 +171,8 @@ async def _ingest_prepared_document(
     else:
         for field, value in metadata.items():
             setattr(document, field, value)
-
+        document.source_discovery_uri = discovery_uri
+        document.last_seen_at = now
         document.status = "processing"
 
     await db.commit()
@@ -170,6 +198,18 @@ async def _ingest_prepared_document(
             )
 
         document.status = "indexed"
+        # Preserve the lifecycle state written with the indexed Qdrant payload.
+        # A concurrent admin deactivation may have happened after the upsert.
+        document.source_discovery_uri = discovery_uri
+        document.last_seen_at = datetime.now(timezone.utc)
+        document.last_ingested_at = datetime.now(timezone.utc)
+        document.missing_discovery_count = 0
+        document.removal_confirmed_at = None
+        await db.commit()
+
+        # The points were upserted with is_active=False. Reconcile payloads
+        # only after PostgreSQL has committed, preserving fail-closed behavior.
+        await sync_document_active_payload_from_db(db, qdrant, document_id)
         await db.commit()
 
         return {
@@ -178,6 +218,7 @@ async def _ingest_prepared_document(
             "title": title,
             "source_uri": source_uri,
             "status": "indexed",
+            "sync_outcome": "new" if is_new_document else "changed",
             "chunks_indexed": chunks_indexed,
         }
 
@@ -274,6 +315,7 @@ async def ingest_web_document(
         description=extracted_page.description,
         language=extracted_page.language,
         source_uri=source_uri,
+        source_discovery_uri=page_url,
         media_type="webpage",
         content_type=fetched_page.content_type,
         checksum=checksum,
@@ -354,6 +396,7 @@ async def ingest_mediawiki_document(
         description=description,
         language=language,
         source_uri=source_uri,
+        source_discovery_uri=page_url,
         media_type="webpage",
         content_type="text/html",
         checksum=checksum,

@@ -13,7 +13,15 @@ from backend.models.ingestion_job import IngestionJob, IngestionJobStatus, Inges
 from backend.models.source import Source
 from backend.services.documents import ingest_mediawiki_document, ingest_web_document
 from backend.services.ingestion_jobs import transition_ingestion_job
-from backend.services.source_ingestion import ingest_source, validate_source_page_url
+from backend.services.source_sync import run_source_sync
+from backend.services.lifecycle import SourceInactiveError
+from backend.services.source_reconciliation import (
+    mark_page_job_started,
+    record_page_job_failure,
+    record_page_job_success,
+    is_page_not_found_error,
+)
+from backend.services.source_ingestion import validate_source_page_url
 from backend.services.video_document_ingestion import ingest_video_document
 from backend.worker.jobs import MAX_ATTEMPTS, refresh_job_heartbeat
 
@@ -69,6 +77,10 @@ async def execute_job(
         source = await session.get(Source, job.source_id)
         if source is None:
             raise ValueError(f"Source not found for ingestion job: {job_id}")
+        if not source.is_active:
+            raise SourceInactiveError(
+                f"Source is inactive; job {job_id} will remain pending: {source.name}"
+            )
 
         logger.info(
             "Starting ingestion job %s: type=%s source=%s",
@@ -78,7 +90,7 @@ async def execute_job(
         )
 
         if job.job_type == IngestionJobType.SOURCE.value:
-            results = await ingest_source(
+            results = await run_source_sync(
                 db=session,
                 qdrant=qdrant,
                 source=source,
@@ -164,6 +176,10 @@ async def process_job(
             logger.warning("Job %s is not running. Current status: %s", job_id, job.status)
             return
         current_attempt = job.attempt_count
+        is_page_job = job.job_type == IngestionJobType.PAGE.value
+        if is_page_job:
+            await mark_page_job_started(session, job_id)
+            await session.commit()
 
     heartbeat_task = asyncio.create_task(
         heartbeat_job(
@@ -175,7 +191,7 @@ async def process_job(
     )
 
     try:
-        await execute_job(
+        results = await execute_job(
             job_id=job_id,
             session_factory=session_factory,
             qdrant=qdrant,
@@ -192,6 +208,8 @@ async def process_job(
                 )
                 return
             transition_ingestion_job(owned_job, IngestionJobStatus.COMPLETED)
+            if owned_job.job_type == IngestionJobType.PAGE.value:
+                await record_page_job_success(session, job_id, results, qdrant)
             await session.commit()
         logger.info("Job %s completed.", job_id)
 
@@ -205,7 +223,13 @@ async def process_job(
             if owned_job is None:
                 logger.warning("Job %s attempt %s lost ownership after failure.", job_id, current_attempt)
                 return
-            if not should_retry(current_attempt):
+            not_found = is_page_not_found_error(exc)
+            source_inactive = isinstance(exc, SourceInactiveError)
+            terminal_failure = (
+                not source_inactive
+                and (not_found or not should_retry(current_attempt))
+            )
+            if terminal_failure:
                 transition_ingestion_job(
                     owned_job,
                     IngestionJobStatus.FAILED,
@@ -216,6 +240,15 @@ async def process_job(
                     owned_job,
                     IngestionJobStatus.PENDING,
                     error_message=str(exc),
+                )
+            if owned_job.job_type == IngestionJobType.PAGE.value:
+                await record_page_job_failure(
+                    session,
+                    job_id,
+                    error_message=str(exc),
+                    terminal=terminal_failure,
+                    not_found=not_found,
+                    qdrant=qdrant,
                 )
             await session.commit()
         logger.exception("Job %s failed.", job_id)

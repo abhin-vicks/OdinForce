@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from backend.config import Settings, get_settings
 from backend.ingestion.embeddings import EmbeddingService
 from backend.services.ingestion_events import publish_jobs_available
+from backend.services.source_scheduler import enqueue_due_source_sync_jobs
 from backend.worker.jobs import claim_next_job, recover_stale_jobs
 from backend.worker.processor import process_job
 
@@ -82,6 +83,28 @@ async def drain_pending_jobs(
             settings=settings,
         )
         processed_count += 1
+
+
+async def _source_scheduler_loop(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    redis_client=None,
+) -> None:
+    """Periodically enqueue due sources into the durable PostgreSQL queue."""
+    while True:
+        try:
+            count = await enqueue_due_source_sync_jobs(
+                session_factory,
+                redis_client=redis_client,
+                batch_size=settings.WORKER_SOURCE_SCHEDULER_BATCH_SIZE,
+            )
+            if count:
+                logger.info("Source scheduler enqueued %d job(s).", count)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Source scheduling pass failed; it will retry.")
+        await asyncio.sleep(settings.WORKER_SOURCE_SCHEDULER_INTERVAL_SECONDS)
 
 
 async def _stale_recovery_loop(
@@ -170,6 +193,10 @@ async def run_worker(
         _stale_recovery_loop(session_factory, settings, redis_client),
         name="odinforce-stale-job-recovery",
     )
+    source_scheduler_task = asyncio.create_task(
+        _source_scheduler_loop(session_factory, settings, redis_client),
+        name="odinforce-source-scheduler",
+    )
 
     # Subscribe before the first drain to close the startup race: notifications
     # published after subscription are buffered while the initial DB drain runs.
@@ -240,6 +267,9 @@ async def run_worker(
         raise
     finally:
         maintenance_task.cancel()
+        source_scheduler_task.cancel()
         with suppress(asyncio.CancelledError):
             await maintenance_task
+        with suppress(asyncio.CancelledError):
+            await source_scheduler_task
         await _close_pubsub(pubsub)

@@ -29,7 +29,12 @@ class DocumentResponse(BaseModel):
     content_type: str | None
     checksum: str | None
     status: str
+    is_active: bool
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DocumentStatusUpdate(BaseModel):
+    is_active: bool
