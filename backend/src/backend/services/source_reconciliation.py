@@ -3,12 +3,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import UUID
 
+from qdrant_client import AsyncQdrantClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.document import Document
 from backend.models.source_sync_run import SourceSyncRun
 from backend.models.source_sync_run_page import SourceSyncRunPage
+from backend.services.vector_store import set_document_active_payload
 
 
 def is_page_not_found_error(error: BaseException) -> bool:
@@ -24,9 +26,10 @@ def apply_missing_observation(document: Document) -> bool:
         and document.is_active
         and document.removal_confirmed_at is None
     ):
-        # Keep the record active until C3 updates Qdrant payloads and enables
-        # retrieval filtering; otherwise stale vectors remain searchable.
+        # Deactivate in PostgreSQL and synchronize the matching Qdrant points
+        # before the surrounding transaction is committed.
         document.removal_confirmed_at = datetime.now(timezone.utc)
+        document.is_active = False
         return True
     return False
 
@@ -59,7 +62,9 @@ async def mark_page_job_started(session: AsyncSession, job_id: UUID) -> None:
 
 
 async def _finalize_ready_runs(
-    session: AsyncSession, run_ids: set[UUID]
+    session: AsyncSession,
+    run_ids: set[UUID],
+    qdrant: AsyncQdrantClient,
 ) -> None:
     now = datetime.now(timezone.utc)
     for run_id in run_ids:
@@ -77,6 +82,7 @@ async def _finalize_ready_runs(
 
         outcomes = [page.outcome for page in pages]
         newly_removed = sum(1 for outcome in outcomes if outcome == "removed")
+        deactivated_document_ids: set[UUID] = set()
 
         # A successful, complete discovery snapshot is the only evidence used
         # for sitemap/category omissions. Incomplete snapshots never remove data.
@@ -93,9 +99,24 @@ async def _finalize_ready_runs(
                 .with_for_update()
             )
             for document in documents_result.scalars().all():
+                # An older, slow sync run must not remove a document that a
+                # newer run has already rediscovered.
+                if (
+                    document.last_seen_at is not None
+                    and document.last_seen_at > run.started_at
+                ):
+                    continue
                 if document.source_discovery_uri not in discovered_urls:
                     if apply_missing_observation(document):
                         newly_removed += 1
+                        deactivated_document_ids.add(document.id)
+
+        # Qdrant is updated before PostgreSQL commits the inactive state. If
+        # this write fails, the surrounding transaction is not committed.
+        for document_id in deactivated_document_ids:
+            await set_document_active_payload(
+                qdrant, document_id, is_active=False
+            )
 
         run.new_count = outcomes.count("new")
         run.changed_count = outcomes.count("changed")
@@ -107,14 +128,20 @@ async def _finalize_ready_runs(
 
 
 async def finalize_source_sync_runs(
-    session: AsyncSession, run_ids: set[UUID]
+    session: AsyncSession,
+    run_ids: set[UUID],
+    qdrant: AsyncQdrantClient,
 ) -> None:
     """Finalize runs whose discovered page jobs finished before discovery closed."""
-    await _finalize_ready_runs(session, run_ids)
+    await _finalize_ready_runs(session, run_ids, qdrant)
 
 
 async def record_direct_document_results(
-    session: AsyncSession, run_id: UUID, source_id: UUID, results: list[dict]
+    session: AsyncSession,
+    run_id: UUID,
+    source_id: UUID,
+    results: list[dict],
+    qdrant: AsyncQdrantClient,
 ) -> None:
     """Track directly ingested local files as completed children of a sync run."""
     for item in results:
@@ -135,11 +162,14 @@ async def record_direct_document_results(
                 outcome=outcome,
             )
         )
-    await _finalize_ready_runs(session, {run_id})
+    await _finalize_ready_runs(session, {run_id}, qdrant)
 
 
 async def record_page_job_success(
-    session: AsyncSession, job_id: UUID, results: list[dict]
+    session: AsyncSession,
+    job_id: UUID,
+    results: list[dict],
+    qdrant: AsyncQdrantClient,
 ) -> None:
     outcome, document_id = derive_page_outcome(results)
     page_result = await session.execute(
@@ -158,7 +188,7 @@ async def record_page_job_success(
         if document_id is not None:
             page.document_id = document_id
         run_ids.add(page.source_sync_run_id)
-    await _finalize_ready_runs(session, run_ids)
+    await _finalize_ready_runs(session, run_ids, qdrant)
 
 
 async def record_page_job_failure(
@@ -168,6 +198,7 @@ async def record_page_job_failure(
     error_message: str,
     terminal: bool,
     not_found: bool,
+    qdrant: AsyncQdrantClient,
 ) -> None:
     page_result = await session.execute(
         select(SourceSyncRunPage)
@@ -194,6 +225,12 @@ async def record_page_job_failure(
                     apply_missing_observation(document)
                 )
 
+    for document_id, confirmed in removal_confirmed_by_document.items():
+        if confirmed:
+            await set_document_active_payload(
+                qdrant, document_id, is_active=False
+            )
+
     for page in pages:
         page.error_message = error_message[:4000]
         if not terminal:
@@ -213,4 +250,4 @@ async def record_page_job_failure(
             page.outcome = "failed"
         run_ids.add(page.source_sync_run_id)
 
-    await _finalize_ready_runs(session, run_ids)
+    await _finalize_ready_runs(session, run_ids, qdrant)

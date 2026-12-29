@@ -115,12 +115,12 @@ async def run_source_sync(
         for field, value in summary.items():
             setattr(run, field, value)
         if source.source_type == "text":
-            await record_direct_document_results(db, run_id, source_id, results)
+            await record_direct_document_results(db, run_id, source_id, results, qdrant)
 
         # A fast page worker may finish before this source job closes discovery.
         # Re-check now so an earlier callback cannot leave the run stuck.
         await db.flush()
-        await finalize_source_sync_runs(db, {run_id})
+        await finalize_source_sync_runs(db, {run_id}, qdrant)
 
         current_source.last_successful_sync_at = completed_at
         current_source.next_sync_at = completed_at + timedelta(

@@ -5,6 +5,7 @@ from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models.ingestion_job import IngestionJob, IngestionJobStatus
+from backend.models.source import Source
 from backend.services.ingestion_jobs import transition_ingestion_job
 
 STALE_JOB_THRESHOLD_SECONDS = 120
@@ -14,7 +15,11 @@ MAX_ATTEMPTS = 3
 async def claim_next_job(session: AsyncSession) -> IngestionJob | None:
     statement = (
         select(IngestionJob)
-        .where(IngestionJob.status == IngestionJobStatus.PENDING.value)
+        .join(Source, Source.id == IngestionJob.source_id)
+        .where(
+            IngestionJob.status == IngestionJobStatus.PENDING.value,
+            Source.is_active.is_(True),
+        )
         .order_by(IngestionJob.created_at.asc())
         .limit(1)
         .with_for_update(skip_locked=True)

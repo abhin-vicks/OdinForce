@@ -172,13 +172,13 @@ async def enqueue_page_jobs(
             document = documents_by_uri.get(url)
             if document is not None:
                 # Discovery itself confirms the document was seen, even if its
-                # subsequent fetch fails temporarily. A rediscovery clears any
-                # prior missing/removal candidate; C3 will synchronize active
-                # state with Qdrant if the document was previously deactivated.
+                # subsequent fetch fails temporarily. Clear the missing counter,
+                # but retain removal_confirmed_at until a successful fetch; that
+                # marker distinguishes auto-removed documents from admin-disabled
+                # documents when deciding whether a document may be reactivated.
                 document.last_seen_at = now
                 document.source_discovery_uri = url
                 document.missing_discovery_count = 0
-                document.removal_confirmed_at = None
             link_values.append({
                 "source_sync_run_id": sync_run_id,
                 "source_id": source_id,

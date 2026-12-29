@@ -14,6 +14,7 @@ from backend.models.source import Source
 from backend.services.documents import ingest_mediawiki_document, ingest_web_document
 from backend.services.ingestion_jobs import transition_ingestion_job
 from backend.services.source_sync import run_source_sync
+from backend.services.lifecycle import SourceInactiveError
 from backend.services.source_reconciliation import (
     mark_page_job_started,
     record_page_job_failure,
@@ -76,6 +77,10 @@ async def execute_job(
         source = await session.get(Source, job.source_id)
         if source is None:
             raise ValueError(f"Source not found for ingestion job: {job_id}")
+        if not source.is_active:
+            raise SourceInactiveError(
+                f"Source is inactive; job {job_id} will remain pending: {source.name}"
+            )
 
         logger.info(
             "Starting ingestion job %s: type=%s source=%s",
@@ -204,7 +209,7 @@ async def process_job(
                 return
             transition_ingestion_job(owned_job, IngestionJobStatus.COMPLETED)
             if owned_job.job_type == IngestionJobType.PAGE.value:
-                await record_page_job_success(session, job_id, results)
+                await record_page_job_success(session, job_id, results, qdrant)
             await session.commit()
         logger.info("Job %s completed.", job_id)
 
@@ -219,7 +224,11 @@ async def process_job(
                 logger.warning("Job %s attempt %s lost ownership after failure.", job_id, current_attempt)
                 return
             not_found = is_page_not_found_error(exc)
-            terminal_failure = not_found or not should_retry(current_attempt)
+            source_inactive = isinstance(exc, SourceInactiveError)
+            terminal_failure = (
+                not source_inactive
+                and (not_found or not should_retry(current_attempt))
+            )
             if terminal_failure:
                 transition_ingestion_job(
                     owned_job,
@@ -239,6 +248,7 @@ async def process_job(
                     error_message=str(exc),
                     terminal=terminal_failure,
                     not_found=not_found,
+                    qdrant=qdrant,
                 )
             await session.commit()
         logger.exception("Job %s failed.", job_id)

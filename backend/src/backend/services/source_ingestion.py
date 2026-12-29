@@ -15,6 +15,7 @@ from backend.ingestion.video import canonicalize_curated_video_url
 from backend.models.source import Source
 from backend.services.documents import ingest_text_document
 from backend.services.ingestion_jobs import enqueue_page_jobs
+from backend.services.lifecycle import SourceInactiveError
 
 logger = logging.getLogger(__name__)
 MEDIAWIKI_MAX_PAGES = 100
@@ -28,7 +29,7 @@ def website_path_prefixes(base_uri: str) -> tuple[str, ...]:
 
 def validate_source_page_url(source: Source, page_url: str) -> str:
     if not source.is_active:
-        raise ValueError(f"Source is inactive: {source.name}")
+        raise SourceInactiveError(f"Source is inactive: {source.name}")
     if not source.base_uri:
         raise ValueError(f"Source has no configured location: {source.name}")
 
@@ -54,7 +55,7 @@ async def ingest_source(
 ) -> list[dict]:
     """Discover a source and enqueue page-level work in PostgreSQL."""
     if not source.is_active:
-        raise ValueError(f"Source is inactive: {source.name}")
+        raise SourceInactiveError(f"Source is inactive: {source.name}")
     if not source.base_uri:
         raise ValueError(f"Source has no configured location: {source.name}")
 

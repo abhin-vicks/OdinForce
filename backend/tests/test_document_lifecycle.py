@@ -16,7 +16,7 @@ def test_missing_document_requires_two_observations_before_removal_confirmation(
     assert document.is_active is True
     assert document.missing_discovery_count == 1
     assert apply_missing_observation(document) is True
-    assert document.is_active is True  # Retrieval changes land in C3.
+    assert document.is_active is False  # C3 deactivates it after confirmation.
     assert document.removal_confirmed_at is not None
     assert document.missing_discovery_count == 2
 

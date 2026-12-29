@@ -17,7 +17,10 @@ from backend.ingestion.embeddings import EmbeddingService
 from backend.ingestion.extractors.web import extract_web_content
 from backend.ingestion.sources.web import fetch_web_page
 from backend.ingestion.sources.mediawiki import fetch_mediawiki_page
-from backend.services.vector_store import index_document_chunks
+from backend.services.vector_store import (
+    index_document_chunks,
+    sync_document_active_payload_from_db,
+)
 
 
 WEB_CHUNK_SIZE = 500
@@ -116,8 +119,15 @@ async def _ingest_prepared_document(
         document.source_discovery_uri = discovery_uri
         document.last_seen_at = now
         document.missing_discovery_count = 0
+        # A document automatically removed by reconciliation may be restored
+        # after a successful fetch. An admin-disabled document stays disabled.
+        if document.removal_confirmed_at is not None:
+            document.is_active = True
         document.removal_confirmed_at = None
-        document.is_active = True
+        await db.commit()
+        # An unchanged document may have been deactivated by a previous
+        # reconciliation. Re-enable its existing vectors without re-embedding.
+        await sync_document_active_payload_from_db(db, qdrant, document.id)
         await db.commit()
         return {
             "document_id": str(document.id),
@@ -188,12 +198,18 @@ async def _ingest_prepared_document(
             )
 
         document.status = "indexed"
-        document.is_active = True
+        # Preserve the lifecycle state written with the indexed Qdrant payload.
+        # A concurrent admin deactivation may have happened after the upsert.
         document.source_discovery_uri = discovery_uri
         document.last_seen_at = datetime.now(timezone.utc)
         document.last_ingested_at = datetime.now(timezone.utc)
         document.missing_discovery_count = 0
         document.removal_confirmed_at = None
+        await db.commit()
+
+        # The points were upserted with is_active=False. Reconcile payloads
+        # only after PostgreSQL has committed, preserving fail-closed behavior.
+        await sync_document_active_payload_from_db(db, qdrant, document_id)
         await db.commit()
 
         return {

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,11 @@ from backend.schemas.source import (
 from backend.schemas.source_sync_run import SourceSyncRunResponse
 from backend.services.admin import require_admin
 from backend.services.source_sync import default_sync_interval_seconds
+from backend.services.vector_store import (
+    set_source_active_payload,
+    sync_source_active_payload_from_db,
+)
+from backend.services.ingestion_events import publish_jobs_available
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 
@@ -114,13 +119,56 @@ async def list_source_sync_runs(
 async def update_source_status(
     source_id: UUID,
     status_data: SourceStatusUpdate,
+    request: Request,
     _admin: None = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ):
-    source = await session.get(Source, source_id)
+    result = await session.execute(
+        select(Source)
+        .where(Source.id == source_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    source = result.scalar_one_or_none()
     if source is None:
         raise HTTPException(status_code=404, detail="Source not found.")
-    source.is_active = status_data.is_active
-    await session.commit()
+
+    qdrant = request.app.state.qdrant_client
+    if not status_data.is_active:
+        # Disable Qdrant first while holding the source row lock. Indexing holds
+        # a shared source lock during upsert, so no in-flight upsert can restore
+        # an active payload after this operation.
+        try:
+            await set_source_active_payload(qdrant, source.id, is_active=False)
+        except Exception as exc:
+            await session.rollback()
+            raise HTTPException(
+                status_code=503,
+                detail="Could not deactivate this source in the vector index; PostgreSQL status was not changed.",
+            ) from exc
+        source.is_active = False
+        await session.commit()
+    else:
+        # Reactivate PostgreSQL first. If the vector update fails, retrieval
+        # remains safely disabled until this endpoint is retried.
+        source.is_active = True
+        await session.commit()
+        try:
+            current_active = await sync_source_active_payload_from_db(
+                session, qdrant, source.id
+            )
+            await session.commit()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Source is active in PostgreSQL, but its vector payload could not be reactivated. Retry this request to reconcile it.",
+            ) from exc
+        if current_active:
+            await publish_jobs_available(
+                request.app.state.redis,
+                job_count=1,
+                producer="source-reactivated",
+            )
+
     await session.refresh(source)
     return source
