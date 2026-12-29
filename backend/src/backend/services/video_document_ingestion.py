@@ -90,6 +90,7 @@ async def ingest_video_document(
         description=source.description,
         language=language,
         source_uri=source_uri,
+        source_discovery_uri=page_url,
         media_type="video",
         content_type=content_type,
         checksum=checksum,

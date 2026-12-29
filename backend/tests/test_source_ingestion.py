@@ -72,6 +72,7 @@ def test_website_source_discovers_and_enqueues_pages(monkeypatch):
             "urls_discovered": 2,
             "jobs_created": 2,
             "already_queued": 0,
+            "discovery_complete": True,
         }
     ]
 
@@ -208,9 +209,12 @@ def test_mediawiki_source_discovers_and_enqueues_pages(monkeypatch):
         "https://en.wikipedia.org/wiki/Iron_Man",
     ]
 
-    async def fake_discover(category_url, max_pages):
+    async def fake_discover(category_url, max_pages, include_metadata=False):
         calls["category_url"] = category_url
         calls["max_pages"] = max_pages
+        if include_metadata:
+            from backend.ingestion.sources.mediawiki import MediaWikiDiscoveryResult
+            return MediaWikiDiscoveryResult(urls=urls, complete=True)
         return urls
 
     async def fake_enqueue(session, source_id, page_urls):
@@ -253,6 +257,7 @@ def test_mediawiki_source_discovers_and_enqueues_pages(monkeypatch):
         "urls_discovered": 2,
         "jobs_created": 2,
         "already_queued": 0,
+        "discovery_complete": True,
     }]
 
     assert calls["category_url"] == source.base_uri

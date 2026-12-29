@@ -4,8 +4,11 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
+    Index,
+    Integer,
     String,
     Text,
     func,
@@ -18,6 +21,10 @@ from backend.models.base import Base
 
 class Document(Base):
     __tablename__ = "documents"
+
+    __table_args__ = (
+        Index("ix_documents_source_discovery_uri", "source_id", "source_discovery_uri"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -67,6 +74,35 @@ class Document(Base):
     source_uri: Mapped[str | None] = mapped_column(
         String(2048),
         nullable=True,
+    )
+
+    # Original URL/path discovered from the source, distinct from a canonical URL.
+    source_discovery_uri: Mapped[str | None] = mapped_column(
+        String(2048), nullable=True
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+
+    last_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    last_ingested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    etag: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+    last_modified: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    missing_discovery_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+
+    removal_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
     original_filename: Mapped[str | None] = mapped_column(

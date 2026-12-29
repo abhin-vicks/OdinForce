@@ -22,6 +22,14 @@ class RobotsDisallowedError(WebFetchError):
     """Raised when robots.txt disallows fetching a URL."""
 
 
+class WebPageNotFoundError(WebFetchError):
+    """A definitive HTTP 404/410 for a discovered page."""
+
+    def __init__(self, status_code: int, url: str):
+        self.status_code = status_code
+        super().__init__(f"Webpage returned HTTP {status_code}: {url}")
+
+
 @dataclass(frozen=True)
 class FetchedWebPage:
     requested_url: str
@@ -252,6 +260,9 @@ async def fetch_web_page(
 
                         current_url = urljoin(current_url, location)
                         continue
+
+                    if response.status_code in {404, 410}:
+                        raise WebPageNotFoundError(response.status_code, current_url)
 
                     response.raise_for_status()
 

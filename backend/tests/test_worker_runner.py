@@ -85,12 +85,19 @@ class TestWorkerRunner(unittest.IsolatedAsyncioTestCase):
             WORKER_HEARTBEAT_INTERVAL_SECONDS=30,
             WORKER_STALE_JOB_THRESHOLD_SECONDS=120,
             WORKER_REDIS_RECONNECT_INTERVAL_SECONDS=5,
+            WORKER_SOURCE_SCHEDULER_INTERVAL_SECONDS=60,
+            WORKER_SOURCE_SCHEDULER_BATCH_SIZE=25,
             INGESTION_JOBS_CHANNEL="ingestion:jobs:available",
         )
         drain = AsyncMock(return_value=0)
         with (
             patch("backend.worker.runner.recover_jobs", new_callable=AsyncMock),
             patch("backend.worker.runner.drain_pending_jobs", new=drain),
+            patch(
+                "backend.worker.runner.enqueue_due_source_sync_jobs",
+                new_callable=AsyncMock,
+                return_value=0,
+            ) as schedule,
         ):
             task = asyncio.create_task(
                 runner.run_worker(
@@ -107,6 +114,7 @@ class TestWorkerRunner(unittest.IsolatedAsyncioTestCase):
                 await task
 
         self.assertGreaterEqual(drain.await_count, 2)
+        self.assertGreaterEqual(schedule.await_count, 1)
 
     async def test_redis_subscription_failure_returns_none_for_polling_fallback(self):
         pubsub = await runner._subscribe_to_jobs(

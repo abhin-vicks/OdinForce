@@ -27,6 +27,19 @@ class MediaWikiError(RuntimeError):
     """MediaWiki API or page retrieval failure."""
 
 
+class MediaWikiPageNotFoundError(MediaWikiError):
+    def __init__(self, status_code: int, url: str):
+        self.status_code = status_code
+        super().__init__(f"MediaWiki returned HTTP {status_code}: {url}")
+
+
+@dataclass(frozen=True)
+class MediaWikiDiscoveryResult:
+    urls: list[str]
+    complete: bool
+    reason: str | None = None
+
+
 @dataclass(frozen=True)
 class MediaWikiPage:
     title: str
@@ -175,6 +188,9 @@ async def _limited_get(
 
             continue
 
+        if response.status_code in {404, 410}:
+            raise MediaWikiPageNotFoundError(response.status_code, current_url)
+
         if response.status_code == 403:
             raise MediaWikiError(
                 "MediaWiki returned HTTP 403. "
@@ -221,7 +237,8 @@ async def discover_mediawiki_page_urls(
     max_pages: int = MAX_DISCOVERED_PAGES,
     transport: httpx.AsyncBaseTransport | None = None,
     request_interval: float = REQUEST_INTERVAL_SECONDS,
-) -> list[str]:
+    include_metadata: bool = False,
+) -> list[str] | MediaWikiDiscoveryResult:
     """
     Discover article URLs from a MediaWiki category.
 
@@ -253,6 +270,7 @@ async def discover_mediawiki_page_urls(
 
     urls = []
     seen = set()
+    discovery_complete = True
 
     async with httpx.AsyncClient(
         headers=headers,
@@ -285,6 +303,8 @@ async def discover_mediawiki_page_urls(
                 .get("categorymembers", [])
             )
 
+            continuation = payload.get("continue")
+            reached_limit = False
             for member in members:
                 if member.get("ns") != 0:
                     continue
@@ -308,15 +328,24 @@ async def discover_mediawiki_page_urls(
                 urls.append(page_url)
 
                 if len(urls) >= max_pages:
+                    reached_limit = True
                     break
 
-            continuation = payload.get("continue")
+            if reached_limit:
+                discovery_complete = not bool(continuation)
+                break
 
             if not continuation:
                 break
 
             params.update(continuation)
 
+    if include_metadata:
+        return MediaWikiDiscoveryResult(
+            urls=urls,
+            complete=discovery_complete,
+            reason=None if discovery_complete else f"MediaWiki discovery reached max_pages={max_pages}.",
+        )
     return urls
 
 
