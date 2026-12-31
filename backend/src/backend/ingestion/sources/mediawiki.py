@@ -5,8 +5,9 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote, unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 
+from bs4 import BeautifulSoup
 import httpx
 
 
@@ -16,6 +17,20 @@ USER_AGENT = (
 )
 
 MAX_DISCOVERED_PAGES = 100
+
+AVENGERS_MEMBERSHIP_SECTION_ORDER = (
+    "Founding members",
+    "1960s",
+    "1970s",
+    "1980s",
+    "1990s",
+    "2000s",
+    "2010s",
+    "2020s",
+)
+AVENGERS_MEMBERSHIP_SECTIONS = frozenset(
+    AVENGERS_MEMBERSHIP_SECTION_ORDER
+)
 REQUEST_TIMEOUT_SECONDS = 30.0
 REQUEST_INTERVAL_SECONDS = 1.0
 
@@ -34,10 +49,25 @@ class MediaWikiPageNotFoundError(MediaWikiError):
 
 
 @dataclass(frozen=True)
+class MediaWikiRosterEntry:
+    """One character membership record from the Avengers roster."""
+
+    character_name: str
+    article_title: str | None
+    article_url: str | None
+    membership_section: str
+    row_columns: tuple[str, ...]
+    row_headers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class MediaWikiDiscoveryResult:
     urls: list[str]
     complete: bool
     reason: str | None = None
+    roster_entries: tuple[MediaWikiRosterEntry, ...] = ()
+    unresolved_entries: tuple[MediaWikiRosterEntry, ...] = ()
+    duplicate_url_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -347,6 +377,348 @@ async def discover_mediawiki_page_urls(
             reason=None if discovery_complete else f"MediaWiki discovery reached max_pages={max_pages}.",
         )
     return urls
+
+
+
+def _clean_roster_cell(cell) -> str:
+    """Extract readable table text without Wikipedia citation markers."""
+    fragment = BeautifulSoup(str(cell), "html.parser")
+
+    for element in fragment.select("sup, .reference, .mw-editsection"):
+        element.decompose()
+
+    return " ".join(fragment.get_text(" ", strip=True).split())
+
+
+def _expand_mediawiki_table_rows(rows) -> list[tuple[str, ...]]:
+    """Expand rowspan/colspan cells into a consistent logical table grid.
+
+    MediaWiki often uses rowspan for shared join dates or other membership
+    details. Reading only each row's direct cells shifts later values into the
+    wrong headers. This helper carries spanning values into their logical
+    columns before the roster parser assigns field names.
+    """
+    active_rowspans: dict[int, tuple[str, int]] = {}
+    expanded_rows: list[tuple[str, ...]] = []
+
+    for row in rows:
+        values: dict[int, str] = {}
+        next_rowspans: dict[int, tuple[str, int]] = {}
+
+        # Values inherited from earlier rows occupy their original columns.
+        for column, (value, remaining_rows) in active_rowspans.items():
+            values[column] = value
+            if remaining_rows > 1:
+                next_rowspans[column] = (value, remaining_rows - 1)
+
+        column = 0
+        for cell in row.find_all(["th", "td"], recursive=False):
+            try:
+                colspan = max(1, int(cell.get("colspan", 1)))
+            except (TypeError, ValueError):
+                colspan = 1
+
+            try:
+                rowspan = max(1, int(cell.get("rowspan", 1)))
+            except (TypeError, ValueError):
+                rowspan = 1
+
+            # Find the next contiguous free range wide enough for this cell.
+            while any(index in values for index in range(column, column + colspan)):
+                column += 1
+
+            value = _clean_roster_cell(cell)
+            for offset in range(colspan):
+                target_column = column + offset
+                values[target_column] = value
+                if rowspan > 1:
+                    next_rowspans[target_column] = (value, rowspan - 1)
+
+            column += colspan
+
+        active_rowspans = next_rowspans
+
+        if values:
+            width = max(values) + 1
+            expanded_rows.append(
+                tuple(values.get(index, "") for index in range(width))
+            )
+        else:
+            expanded_rows.append(())
+
+    return expanded_rows
+
+
+def _find_roster_article_link(
+    cell,
+    *,
+    roster_url: str,
+    roster_origin: str,
+    roster_path: str,
+) -> tuple[str, str] | None:
+    """Find the first valid internal Wikipedia article link in a character cell."""
+    for anchor in cell.find_all("a", href=True):
+        rel = anchor.get("rel") or []
+        if isinstance(rel, str):
+            rel = rel.split()
+
+        if "mw:WikiLink" not in rel:
+            continue
+
+        absolute_url = urljoin(roster_url, anchor["href"])
+        parts = urlsplit(absolute_url)
+
+        try:
+            target_origin = _origin(parts)
+        except MediaWikiError:
+            continue
+
+        if target_origin != roster_origin:
+            continue
+
+        if not parts.path.startswith("/wiki/"):
+            continue
+
+        # Footnotes and self-links must not become character documents.
+        if parts.path == roster_path:
+            continue
+
+        # A fragment may identify an alternate identity inside the same
+        # article. It must not create a separate ingestion job.
+        article_url = urlunsplit((
+            parts.scheme.lower(),
+            parts.netloc.lower(),
+            parts.path,
+            "",
+            "",
+        ))
+
+        article_title = (
+            anchor.get("title")
+            or anchor.get_text(" ", strip=True)
+            or None
+        )
+
+        return article_title, article_url
+
+    return None
+
+
+def parse_avengers_roster_page(
+    roster_page: MediaWikiPage,
+) -> MediaWikiDiscoveryResult:
+    """Parse Earth-616 Avengers membership records from an already-fetched page."""
+    canonical_url = roster_page.canonical_url
+    roster_parts = urlsplit(canonical_url)
+    roster_origin = _origin(roster_parts)
+    roster_path = roster_parts.path
+
+    soup = BeautifulSoup(roster_page.html, "html.parser")
+
+    entries: list[MediaWikiRosterEntry] = []
+    unresolved: list[MediaWikiRosterEntry] = []
+    article_urls: list[str] = []
+    url_counts: dict[str, int] = {}
+    seen_sections: set[str] = set()
+
+    for table in soup.select("table.wikitable"):
+        heading = table.find_previous(["h2", "h3"])
+        section = (
+            " ".join(heading.get_text(" ", strip=True).split())
+            if heading
+            else ""
+        )
+
+        if section not in AVENGERS_MEMBERSHIP_SECTIONS:
+            continue
+
+        rows = table.find_all("tr")
+        expanded_rows = _expand_mediawiki_table_rows(rows)
+        header_index = next(
+            (
+                index for index, row in enumerate(rows)
+                if row.find_all("th", recursive=False)
+                and not row.find_all("td", recursive=False)
+            ),
+            None,
+        )
+        row_headers = (
+            expanded_rows[header_index]
+            if header_index is not None
+            else ()
+        )
+
+        section_entry_count = 0
+
+        for row_index, row in enumerate(rows):
+            cells = row.find_all(["th", "td"], recursive=False)
+
+            if not cells or all(cell.name == "th" for cell in cells):
+                continue
+
+            row_columns = expanded_rows[row_index]
+            character_name = (
+                row_columns[0]
+                if row_columns and row_columns[0]
+                else _clean_roster_cell(cells[0])
+            )
+
+            if not character_name or character_name.casefold() == "character":
+                continue
+
+            section_entry_count += 1
+
+            link = _find_roster_article_link(
+                cells[0],
+                roster_url=canonical_url,
+                roster_origin=roster_origin,
+                roster_path=roster_path,
+            )
+
+            if link is None:
+                entry = MediaWikiRosterEntry(
+                    character_name=character_name,
+                    article_title=None,
+                    article_url=None,
+                    membership_section=section,
+                    row_columns=row_columns,
+                    row_headers=row_headers,
+                )
+                entries.append(entry)
+                unresolved.append(entry)
+                continue
+
+            article_title, article_url = link
+
+            entries.append(
+                MediaWikiRosterEntry(
+                    character_name=character_name,
+                    article_title=article_title,
+                    article_url=article_url,
+                    membership_section=section,
+                    row_columns=row_columns,
+                    row_headers=row_headers,
+                )
+            )
+
+            url_counts[article_url] = url_counts.get(article_url, 0) + 1
+
+            if url_counts[article_url] == 1:
+                article_urls.append(article_url)
+
+        if section_entry_count:
+            seen_sections.add(section)
+
+    missing_sections = AVENGERS_MEMBERSHIP_SECTIONS - seen_sections
+    complete = not missing_sections
+
+    reason = None
+    if missing_sections:
+        reason = (
+            "Avengers roster is missing expected membership sections: "
+            + ", ".join(
+                section for section in AVENGERS_MEMBERSHIP_SECTION_ORDER
+                if section in missing_sections
+            )
+        )
+
+    duplicate_url_count = sum(
+        1 for count in url_counts.values() if count > 1
+    )
+
+    # Keep every membership record (including aliases and unresolved entries)
+    # in roster_entries, while queuing each linked article only once.
+    urls = [canonical_url, *article_urls]
+
+    return MediaWikiDiscoveryResult(
+        urls=urls,
+        complete=complete,
+        reason=reason,
+        roster_entries=tuple(entries),
+        unresolved_entries=tuple(unresolved),
+        duplicate_url_count=duplicate_url_count,
+    )
+
+
+def render_avengers_roster_markdown(
+    entries: tuple[MediaWikiRosterEntry, ...]
+    | list[MediaWikiRosterEntry],
+) -> str:
+    """Render one self-contained, searchable record per Avengers membership."""
+    lines = [
+        "# Avengers membership roster (Earth-616)",
+        "",
+        "This structured roster records Avengers comic-book membership by the "
+        "period shown in the source article. Each entry is a membership record; "
+        "the same character or article may appear more than once.",
+    ]
+
+    for section in AVENGERS_MEMBERSHIP_SECTION_ORDER:
+        section_entries = [
+            entry for entry in entries
+            if entry.membership_section == section
+        ]
+        if not section_entries:
+            continue
+
+        lines.extend(["", f"## {section}"])
+
+        for entry in section_entries:
+            lines.extend([
+                "",
+                f"### {entry.character_name}",
+                f"- Membership period: {entry.membership_section}",
+            ])
+
+            # The first column is already represented by the member heading.
+            # Preserve remaining table values with their original column names.
+            for index, value in enumerate(entry.row_columns[1:], start=1):
+                if not value:
+                    continue
+                label = (
+                    entry.row_headers[index]
+                    if index < len(entry.row_headers) and entry.row_headers[index]
+                    else f"Roster detail {index + 1}"
+                )
+                lines.append(f"- {label}: {value}")
+
+            if entry.article_title:
+                lines.append(f"- Character article: {entry.article_title}")
+            if entry.article_url:
+                lines.append(f"- Article URL: {entry.article_url}")
+            else:
+                lines.append(
+                    "- Character article: no linked article was present in the roster"
+                )
+
+    if not entries:
+        lines.extend(["", "No membership records were parsed from this revision."])
+
+    return "\n".join(lines)
+
+
+def is_avengers_roster_url(page_url: str) -> bool:
+    """Return whether a URL points to the configured Avengers roster article."""
+    parts = urlsplit(page_url)
+    if not parts.path.startswith("/wiki/"):
+        return False
+    title = unquote(parts.path[len("/wiki/"):]).replace("_", " ")
+    return title.casefold() == "list of avengers members"
+
+
+async def discover_avengers_roster_page_urls(
+    roster_url: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    request_interval: float = REQUEST_INTERVAL_SECONDS,
+) -> MediaWikiDiscoveryResult:
+    """Fetch and discover article URLs from the Earth-616 Avengers roster."""
+    roster_page = await fetch_mediawiki_page(
+        roster_url,
+        transport=transport,
+        request_interval=request_interval,
+    )
+    return parse_avengers_roster_page(roster_page)
 
 
 async def fetch_mediawiki_page(

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.ingestion.embeddings import EmbeddingService
 from backend.ingestion.sources.mediawiki import (
     MediaWikiDiscoveryResult,
+    discover_avengers_roster_page_urls,
     discover_mediawiki_page_urls,
 )
 from backend.ingestion.sources.sitemap import discover_sitemap_urls, filter_sitemap_urls
@@ -95,19 +96,70 @@ async def ingest_source(
                 f"No eligible webpage URLs discovered for source: {source.name}"
             )
     elif source.source_type == "mediawiki":
-        discovery = await discover_mediawiki_page_urls(
-            category_url=source.base_uri,
-            max_pages=MEDIAWIKI_MAX_PAGES,
-            include_metadata=True,
+        source_parts = urlsplit(source.base_uri)
+
+        is_avengers_roster = (
+            source_parts.hostname == "en.wikipedia.org"
+            and source_parts.path.rstrip("/")
+            == "/wiki/List_of_Avengers_members"
         )
-        if isinstance(discovery, MediaWikiDiscoveryResult):
+
+        if is_avengers_roster:
+            discovery = await discover_avengers_roster_page_urls(
+                roster_url=source.base_uri,
+            )
+
+            if not discovery.complete:
+                raise ValueError(
+                    discovery.reason
+                    or "Avengers roster discovery was incomplete."
+                )
+
             page_urls = discovery.urls
-            discovery_complete = discovery.complete
-        else:  # Defensive compatibility for custom discovery adapters.
-            page_urls = discovery
-            discovery_complete = len(page_urls) < MEDIAWIKI_MAX_PAGES
+            discovery_complete = True
+
+            logger.info(
+                "Avengers roster parsed: membership_entries=%s "
+                "unique_character_articles=%s duplicate_article_urls=%s "
+                "unresolved_members=%s",
+                len(discovery.roster_entries),
+                len(page_urls) - 1,
+                discovery.duplicate_url_count,
+                len(discovery.unresolved_entries),
+            )
+
+            if discovery.unresolved_entries:
+                logger.warning(
+                    "Avengers members without individual Wikipedia articles: %s",
+                    ", ".join(
+                        entry.character_name
+                        for entry in discovery.unresolved_entries
+                    ),
+                )
+
+        else:
+            # Preserve the existing category-discovery behavior for
+            # legacy MediaWiki sources. The old Marvel category source
+            # remains disabled and will not be scheduled.
+            discovery = await discover_mediawiki_page_urls(
+                category_url=source.base_uri,
+                max_pages=MEDIAWIKI_MAX_PAGES,
+                include_metadata=True,
+            )
+
+            if isinstance(discovery, MediaWikiDiscoveryResult):
+                page_urls = discovery.urls
+                discovery_complete = discovery.complete
+            else:
+                page_urls = discovery
+                discovery_complete = (
+                    len(page_urls) < MEDIAWIKI_MAX_PAGES
+                )
+
         if not page_urls:
-            raise ValueError(f"No articles discovered for MediaWiki source: {source.name}")
+            raise ValueError(
+                f"No articles discovered for MediaWiki source: {source.name}"
+            )
     else:
         raise ValueError(f"Unsupported source type: {source.source_type}")
 

@@ -105,3 +105,32 @@ def test_returns_no_section_heading_when_missing():
     assert _extract_section_heading(
         "Bruce Wayne protects Gotham City."
     ) is None
+
+
+def test_web_extraction_can_exclude_low_value_sections():
+    html = """
+    <html><body><main><article>
+      <h1>Iron Man</h1>
+      <p>Tony Stark is Iron Man.</p>
+      <h2>Origin</h2>
+      <p>Tony Stark built the first armor to escape captivity.</p>
+      <h2>References <span class="mw-editsection">[edit]</span></h2>
+      <p>Reference entry that should not be indexed.</p>
+      <h3>External links</h3>
+      <p>External link details that should also be excluded.</p>
+      <h2>Powers and abilities</h2>
+      <p>Iron Man uses powered armor and advanced technology.</p>
+    </article></main></body></html>
+    """
+
+    page = extract_web_content(
+        html,
+        "https://en.wikipedia.org/wiki/Iron_Man",
+        excluded_section_headings={"References", "External links"},
+    )
+
+    assert "Tony Stark is Iron Man" in page.text
+    assert "built the first armor" in page.text
+    assert "powered armor" in page.text
+    assert "Reference entry" not in page.text
+    assert "External link details" not in page.text

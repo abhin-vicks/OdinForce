@@ -17,6 +17,8 @@ class ExtractedWebPage:
 def extract_web_content(
     html: str,
     page_url: str,
+    *,
+    excluded_section_headings: set[str] | frozenset[str] | None = None,
 ) -> ExtractedWebPage:
     """
     Extract readable, structured content and metadata from HTML.
@@ -97,7 +99,7 @@ def extract_web_content(
         script, style, noscript, template, svg, canvas,
         iframe, form, nav, footer, header, aside,
         [role="navigation"], [role="contentinfo"],
-        [aria-hidden="true"]
+        [aria-hidden="true"], .mw-editsection, .reference, sup.reference
         """
     ):
         element.decompose()
@@ -116,6 +118,12 @@ def extract_web_content(
     }
 
     blocks = []
+    excluded_headings = {
+        re.sub(r"\s+", " ", heading).strip().casefold()
+        for heading in (excluded_section_headings or set())
+    }
+    skipped_heading_level: int | None = None
+    skipped_section_found = False
 
     for element in content_root.find_all(content_tags):
         # Skip paragraph containers that wrap other content blocks.
@@ -137,7 +145,25 @@ def extract_web_content(
 
         if tag_name.startswith("h") and len(tag_name) == 2:
             level = int(tag_name[1])
+
+            # A skipped section ends at the next heading of the same or
+            # higher level. Nested headings and content remain excluded.
+            if skipped_heading_level is not None:
+                if level <= skipped_heading_level:
+                    skipped_heading_level = None
+                else:
+                    continue
+
+            normalized_heading = block_text.casefold()
+            if normalized_heading in excluded_headings:
+                skipped_heading_level = level
+                skipped_section_found = True
+                continue
+
             blocks.append(f"{'#' * level} {block_text}")
+
+        elif skipped_heading_level is not None:
+            continue
 
         elif tag_name == "li":
             blocks.append(f"- {block_text}")
@@ -153,7 +179,7 @@ def extract_web_content(
 
     # Fallback for pages that use generic div elements instead
     # of semantic article, paragraph and heading elements.
-    if not blocks:
+    if not blocks and not skipped_section_found:
         fallback_text = content_root.get_text(" ", strip=True)
         fallback_text = re.sub(
             r"\s+",

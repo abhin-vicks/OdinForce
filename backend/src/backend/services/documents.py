@@ -16,7 +16,12 @@ from backend.ingestion.chunking import chunk_markdown_recursive
 from backend.ingestion.embeddings import EmbeddingService
 from backend.ingestion.extractors.web import extract_web_content
 from backend.ingestion.sources.web import fetch_web_page
-from backend.ingestion.sources.mediawiki import fetch_mediawiki_page
+from backend.ingestion.sources.mediawiki import (
+    fetch_mediawiki_page,
+    is_avengers_roster_url,
+    parse_avengers_roster_page,
+    render_avengers_roster_markdown,
+)
 from backend.services.vector_store import (
     index_document_chunks,
     sync_document_active_payload_from_db,
@@ -28,6 +33,20 @@ WEB_CHUNK_OVERLAP = 50
 
 WEB_CHUNKING_VERSION = "markdown-recursive-v1"
 MEDIAWIKI_CHUNKING_VERSION = "mediawiki-markdown-recursive-v1"
+
+AVENGERS_ROSTER_PARSER_VERSION = "avengers-roster-grid-v2"
+
+MEDIAWIKI_EXCLUDED_SECTION_HEADINGS = frozenset({
+    "References",
+    "External links",
+    "Further reading",
+    "Notes",
+    "Bibliography",
+    "Citations",
+    "Sources",
+    "See also",
+    "In other media",
+})
 
 
 def _get_origin(url: str) -> tuple[str, str, int] | None:
@@ -337,7 +356,24 @@ async def ingest_mediawiki_document(
     extracted_page = extract_web_content(
         html=wiki_page.html,
         page_url=wiki_page.canonical_url,
+        excluded_section_headings=MEDIAWIKI_EXCLUDED_SECTION_HEADINGS,
     )
+
+    # MediaWiki's generic prose extractor intentionally does not turn HTML
+    # tables into text. The Avengers roster is table-driven, so parse the
+    # already-fetched revision and append one explicit text record per row.
+    extracted_text = extracted_page.text
+    if is_avengers_roster_url(wiki_page.canonical_url) or is_avengers_roster_url(page_url):
+        roster_result = parse_avengers_roster_page(wiki_page)
+        roster_markdown = render_avengers_roster_markdown(
+            roster_result.roster_entries
+        )
+        extracted_text = f"{extracted_text}\n\n{roster_markdown}"
+        if not roster_result.complete:
+            extracted_text += (
+                "\n\n## Roster discovery warning\n\n"
+                f"{roster_result.reason or 'The roster may be incomplete.'}"
+            )
 
     source_uri = wiki_page.canonical_url
 
@@ -352,7 +388,7 @@ async def ingest_mediawiki_document(
     )
 
     chunks = chunk_markdown_recursive(
-        extracted_page.text,
+        extracted_text,
         chunk_size=WEB_CHUNK_SIZE,
         chunk_overlap=WEB_CHUNK_OVERLAP,
     )
@@ -364,16 +400,22 @@ async def ingest_mediawiki_document(
         f"Revision timestamp: {wiki_page.revision_timestamp.isoformat()}. "
         f"License: {wiki_page.license_name} "
         f"({wiki_page.license_url}). "
-        "Changes: article HTML extracted and content segmented into "
-        "heading-aware chunks for retrieval."
+        "Changes: article HTML extracted, low-value sections excluded, and "
+        "content segmented into heading-aware chunks for retrieval. "
+        + (
+            "Avengers membership table rows were converted into structured text."
+            if is_avengers_roster_url(wiki_page.canonical_url)
+            or is_avengers_roster_url(page_url)
+            else ""
+        )
     )
 
-    checksum_content = "\n\n".join([
+    checksum_components = [
         title,
         description or "",
         language or "",
         source_uri,
-        extracted_page.text,
+        extracted_text,
         wiki_page.license_name,
         wiki_page.license_url,
         str(wiki_page.revision_id),
@@ -381,7 +423,15 @@ async def ingest_mediawiki_document(
         f"chunking_version={MEDIAWIKI_CHUNKING_VERSION}",
         f"chunk_size={WEB_CHUNK_SIZE}",
         f"chunk_overlap={WEB_CHUNK_OVERLAP}",
-    ])
+    ]
+    if (
+        is_avengers_roster_url(wiki_page.canonical_url)
+        or is_avengers_roster_url(page_url)
+    ):
+        checksum_components.append(
+            f"roster_parser_version={AVENGERS_ROSTER_PARSER_VERSION}"
+        )
+    checksum_content = "\n\n".join(checksum_components)
 
     checksum = hashlib.sha256(
         checksum_content.encode("utf-8")
