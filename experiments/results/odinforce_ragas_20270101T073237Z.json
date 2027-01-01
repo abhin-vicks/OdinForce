@@ -1,0 +1,43 @@
+{
+  "run_metadata": {
+    "run_at_utc": "2027-01-01T07:32:37.195281+00:00",
+    "dataset": "OdinForce Marvel and DC Generation Benchmark",
+    "dataset_version": 1,
+    "llm_model": "gemini/gemini-3.5-flash-lite",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "retrieval_limit": 5,
+    "evaluation_framework": "ragas-0.4-collections"
+  },
+  "question_count": 1,
+  "results": [
+    {
+      "id": "spider_01",
+      "question": "Who is Spider-Man and what is his real name?",
+      "reference": "Spider-Man is a Marvel superhero whose civilian identity is Peter Parker.",
+      "answer": "I couldn't provide an answer with verifiable citations from the available context. Please try rephrasing the question or consult the indexed sources directly.",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 0.0,
+          "reason": null
+        },
+        "answer_relevancy": {
+          "score": 0.0,
+          "reason": null
+        },
+        "context_precision": {
+          "score": 0.8874999999778125,
+          "reason": null
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null
+        },
+        "factual_correctness": {
+          "score": 0.0,
+          "reason": null
+        }
+      }
+    }
+  ]
+}

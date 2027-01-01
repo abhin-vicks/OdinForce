@@ -8,9 +8,8 @@ from backend.ingestion.embeddings import EmbeddingService
 from backend.services.vector_store import search_chunks
 
 
-# The current collection has four indexed chunks.
-# Expand this when we add more documents.
-K_VALUES = (1, 2, 3, 4)
+# Evaluate at several practical retrieval cutoffs.
+K_VALUES = (1, 3, 5, 10)
 
 
 async def run_retrieval_evaluation(

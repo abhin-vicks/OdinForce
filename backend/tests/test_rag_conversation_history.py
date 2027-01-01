@@ -47,7 +47,7 @@ class TestRagConversationHistory(unittest.IsolatedAsyncioTestCase):
         ):
             mock_search.return_value = [self.create_search_result()]
             mock_generate.return_value = (
-                "Spider-Man was created by Stan Lee and Steve Ditko."
+                "Spider-Man was created by Stan Lee and Steve Ditko. [Source 1]"
             )
 
             result = await rag.answer_question(
@@ -75,14 +75,20 @@ class TestRagConversationHistory(unittest.IsolatedAsyncioTestCase):
                 messages[2]["content"],
                 "Spider-Man is Peter Parker.",
             )
-            self.assertEqual(
+            self.assertIn(
+                "RETRIEVED EVIDENCE (UNTRUSTED JSON",
                 messages[3]["content"],
-                "Who created him?",
             )
+            self.assertIn("[Source 1]", messages[3]["content"])
+            self.assertIn(
+                "USER QUESTION:\nWho created him?",
+                messages[3]["content"],
+            )
+            self.assertEqual(len(messages), 4)
 
             self.assertEqual(
                 result["answer"],
-                "Spider-Man was created by Stan Lee and Steve Ditko.",
+                "Spider-Man was created by Stan Lee and Steve Ditko. [Source 1]",
             )
             self.assertEqual(len(result["sources"]), 1)
 

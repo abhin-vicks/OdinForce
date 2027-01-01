@@ -1,0 +1,159 @@
+{
+  "run_metadata": {
+    "run_at_utc": "2027-01-01T08:06:09.951168+00:00",
+    "dataset": "OdinForce Marvel and DC Generation Benchmark",
+    "dataset_version": 1,
+    "llm_model": "gemini/gemini-3.5-flash-lite",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "retrieval_limit": 5,
+    "evaluation_framework": "ragas-0.4-collections"
+  },
+  "question_count": 5,
+  "results": [
+    {
+      "id": "spider_01",
+      "question": "Who is Spider-Man and what is his real name?",
+      "reference": "Spider-Man is a Marvel superhero whose civilian identity is Peter Parker.",
+      "answer": "I couldn't provide an answer with verifiable citations from the available context. Please try rephrasing the question or consult the indexed sources directly.",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 0.0,
+          "reason": null
+        },
+        "answer_relevancy": {
+          "score": 0.0,
+          "reason": null
+        },
+        "context_precision": {
+          "score": 0.8874999999778125,
+          "reason": null
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null
+        },
+        "factual_correctness": {
+          "score": 0.0,
+          "reason": null
+        }
+      }
+    },
+    {
+      "id": "spider_02",
+      "question": "How did Peter Parker gain his superpowers?",
+      "reference": "Peter Parker gained spider-like abilities after being bitten by a radioactive spider.",
+      "answer": "I couldn't provide an answer with verifiable citations from the available context. Please try rephrasing the question or consult the indexed sources directly.",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 0.0,
+          "reason": null
+        },
+        "answer_relevancy": {
+          "score": 0.0,
+          "reason": null
+        },
+        "context_precision": {
+          "score": 0.94999999997625,
+          "reason": null
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null
+        },
+        "factual_correctness": {
+          "score": 0.0,
+          "reason": null
+        }
+      }
+    },
+    {
+      "id": "batman_01",
+      "question": "Who is Batman, and what is his real name?",
+      "reference": "Batman is a DC superhero whose secret identity is Bruce Wayne.",
+      "answer": "Batman is one of the most iconic fictional characters in the world, who dedicated his life to a war on all criminals after his parents were murdered when he was a child [Source 2]. He is a self-made Super Hero who trained his body and mind, developed advanced technology, and assembled teams like the Justice League, the Outsiders, and Batman Incorporated [Source 2]. By day, he is a playboy billionaire and the CEO of Wayne Enterprises, and by night he operates as Batman in Gotham City [Source 2, Source 4]. \n\nHis real name/alter ego is Bruce Wayne [Source 4]. He is also known as the Dark Knight, the Caped Crusader, and Matches Malone [Source 4].",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": null
+        },
+        "answer_relevancy": {
+          "score": 0.8020419890626543,
+          "reason": null
+        },
+        "context_precision": {
+          "score": 0.499999999975,
+          "reason": null
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null
+        },
+        "factual_correctness": {
+          "score": 0.29,
+          "reason": null
+        }
+      }
+    },
+    {
+      "id": "ironman_01",
+      "question": "Who is Iron Man and what is his real name?",
+      "reference": "Iron Man is a Marvel superhero whose real name is Tony Stark.",
+      "answer": "I couldn't provide an answer with verifiable citations from the available context. Please try rephrasing the question or consult the indexed sources directly.",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 0.0,
+          "reason": null
+        },
+        "answer_relevancy": {
+          "score": 0.0,
+          "reason": null
+        },
+        "context_precision": {
+          "score": 0.8041666666465626,
+          "reason": null
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null
+        },
+        "factual_correctness": {
+          "score": 0.0,
+          "reason": null
+        }
+      }
+    },
+    {
+      "id": "comparison_01",
+      "question": "Compare Iron Man and Batman. Who are they, and how do they use technology?",
+      "reference": "Iron Man is Tony Stark and Batman is Bruce Wayne. Both use intelligence and technology; Iron Man is known for powered armor, while Batman uses specialized equipment and tactical skills. The answer should distinguish their approaches and avoid unsupported details.",
+      "answer": "I couldn't provide an answer with verifiable citations from the available context. Please try rephrasing the question or consult the indexed sources directly.",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 0.0,
+          "reason": null
+        },
+        "answer_relevancy": {
+          "score": 0.0,
+          "reason": null
+        },
+        "context_precision": {
+          "score": 0.0,
+          "reason": null
+        },
+        "context_recall": {
+          "score": 0.0,
+          "reason": null
+        },
+        "factual_correctness": {
+          "score": 0.0,
+          "reason": null
+        }
+      }
+    }
+  ]
+}

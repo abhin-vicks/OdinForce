@@ -4,6 +4,7 @@ from litellm import acompletion
 
 from backend.config import get_settings
 from backend.services.inference_limiter import inference_slot
+from backend.observability.tracing import capture_answer, capture_content, observation
 
 
 settings = get_settings()
@@ -49,17 +50,53 @@ async def generate_response(
     # The API always supplies its shared Redis client. Omitting Redis is kept
     # for isolated unit tests and local scripts; production API calls cannot
     # silently bypass the distributed limiter.
-    if redis is None:
-        if getattr(settings, "ENVIRONMENT", "development").lower() == "production":
-            from fastapi import HTTPException, status
+    trace_input = (
+        messages
+        if capture_content()
+        else {
+            "message_count": len(messages),
+            "input_characters": sum(len(str(message.get("content", ""))) for message in messages),
+            "profile": profile,
+        }
+    )
+    with observation(
+        name=f"llm-{profile}",
+        as_type="generation",
+        model=settings.LLM_MODEL,
+        input=trace_input,
+        metadata={"profile": profile, "inference_tier": inference_tier},
+    ) as generation:
+        if redis is None:
+            if getattr(settings, "ENVIRONMENT", "development").lower() == "production":
+                from fastapi import HTTPException, status
 
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="AI capacity protection is temporarily unavailable. Please try again.",
-            )
-        response = await acompletion(**request_params)
-    else:
-        async with inference_slot(redis, settings, inference_tier):
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="AI capacity protection is temporarily unavailable. Please try again.",
+                )
             response = await acompletion(**request_params)
+        else:
+            async with inference_slot(redis, settings, inference_tier):
+                response = await acompletion(**request_params)
 
-    return response.choices[0].message.content or ""
+        answer = response.choices[0].message.content or ""
+        if generation is not None:
+            usage = getattr(response, "usage", None)
+            usage_details = {}
+            if usage is not None:
+                prompt_tokens = getattr(usage, "prompt_tokens", None)
+                completion_tokens = getattr(usage, "completion_tokens", None)
+                total_tokens = getattr(usage, "total_tokens", None)
+                if prompt_tokens is not None:
+                    usage_details["input"] = int(prompt_tokens)
+                if completion_tokens is not None:
+                    usage_details["output"] = int(completion_tokens)
+                if total_tokens is not None:
+                    usage_details["total"] = int(total_tokens)
+            generation.update(
+                output=(answer if (capture_content() or capture_answer()) else {"answer_characters": len(answer)}),
+                metadata={"profile": profile, "usage": usage_details},
+                **({"usage_details": usage_details} if usage_details else {}),
+            )
+
+    return answer

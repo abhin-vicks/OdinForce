@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from math import log2
+import re
 
 
 def _validate_k(k: int) -> None:
@@ -140,3 +141,11 @@ def evaluate_query(
         f"rr@{k}": reciprocal_rank_at_k(retrieved_ids, relevance, k),
         f"ndcg@{k}": ndcg_at_k(retrieved_ids, relevance, k),
     }
+
+
+def citation_accuracy(answer: str, source_count: int) -> float:
+    """Fraction of explicit [Source N] citations that refer to supplied sources."""
+    references = [int(value) for value in re.findall(r"\[Source\s+(\d+)\]", answer, flags=re.IGNORECASE)]
+    if not references:
+        return 0.0
+    return sum(1 for value in references if 1 <= value <= source_count) / len(references)

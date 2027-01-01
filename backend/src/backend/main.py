@@ -25,6 +25,7 @@ from backend.logging_config import configure_logging
 from backend.services.auth import cleanup_expired_sessions
 from backend.services.rate_limiter import RateLimiter
 from backend.services.redis import check_redis_connection, create_redis_client
+from backend.observability.tracing import flush_langfuse
 
 configure_logging()
 
@@ -81,6 +82,7 @@ async def lifespan(app: FastAPI):
             await postgres_engine.dispose()
         if qdrant_client is not None:
             await qdrant_client.close()
+        flush_langfuse()
 
 app = FastAPI(
     title=settings.APP_NAME,

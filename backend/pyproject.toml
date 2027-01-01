@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.168.3",
     "httpx>=0.29.0",
     "litellm>=1.115.0",
+    "langfuse>=5.0.0,<6.0.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pwdlib[argon2]>=0.3.0,<1.0.0",
@@ -28,6 +29,10 @@ dependencies = [
 video = [
     "av>=11,<19",
     "faster-whisper>=1.1.0,<2",
+]
+evaluation = [
+    "ragas>=0.4.0,<0.5.0",
+    "openai>=1.0.0,<3.0.0",
 ]
 
 [project.scripts]

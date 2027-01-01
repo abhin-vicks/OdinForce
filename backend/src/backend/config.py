@@ -88,6 +88,24 @@ class Settings(BaseSettings):
     LLM_COMPLETION_PARAMS: dict[str, Any] = Field(default_factory=dict)
     LLM_QUERY_REWRITE_PARAMS: dict[str, Any] = Field(default_factory=dict)
 
+    # Observability. Langfuse remains disabled until explicitly configured.
+    LANGFUSE_ENABLED: bool = False
+    LANGFUSE_PUBLIC_KEY: str | None = None
+    LANGFUSE_SECRET_KEY: str | None = None
+    LANGFUSE_BASE_URL: str = "https://cloud.langfuse.com"
+    LANGFUSE_CAPTURE_CONTENT: bool = False
+    LANGFUSE_CAPTURE_ANSWER: bool = False
+
+    # RAG safety controls.
+    RAG_BLOCK_PROMPT_INJECTION: bool = True
+    RAG_REQUIRE_CITATIONS: bool = True
+
+    # Ragas evaluator configuration (evaluation extra only).
+    RAGAS_LLM_MODEL: str | None = None
+    RAGAS_LLM_API_BASE: str | None = None
+    RAGAS_LLM_API_KEY: str | None = None
+    RAGAS_EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+
     @model_validator(mode="after")
     def validate_production_secrets_and_worker_timings(self):
         if self.ENVIRONMENT.lower() == "production":

@@ -1,0 +1,57 @@
+{
+  "name": "OdinForce Marvel and DC Generation Benchmark",
+  "version": 1,
+  "description": "Curated reference answers for evaluating grounded generation across Spider-Man, Batman, Iron Man, Captain America, Ultron and Avengers knowledge.",
+  "questions": [
+    {
+      "id": "spider_01",
+      "question": "Who is Spider-Man and what is his real name?",
+      "reference": "Spider-Man is a Marvel superhero whose civilian identity is Peter Parker."
+    },
+    {
+      "id": "spider_02",
+      "question": "How did Peter Parker gain his superpowers?",
+      "reference": "Peter Parker gained spider-like abilities after being bitten by a radioactive spider."
+    },
+    {
+      "id": "batman_01",
+      "question": "Who is Batman, and what is his real name?",
+      "reference": "Batman is a DC superhero whose secret identity is Bruce Wayne."
+    },
+    {
+      "id": "ironman_01",
+      "question": "Who is Iron Man and what is his real name?",
+      "reference": "Iron Man is a Marvel superhero whose real name is Tony Stark."
+    },
+    {
+      "id": "comparison_01",
+      "question": "Compare Iron Man and Batman. Who are they, and how do they use technology?",
+      "reference": "Iron Man is Tony Stark and Batman is Bruce Wayne. Both use intelligence and technology; Iron Man is known for powered armor, while Batman uses specialized equipment and tactical skills. The answer should distinguish their approaches and avoid unsupported details."
+    },
+    {
+      "id": "captain_america_01",
+      "question": "What abilities and powers does Captain America have?",
+      "reference": "The Super-Soldier Serum enhances Captain America's strength, speed, agility, endurance, reflexes, reaction time and natural healing. He is also an accomplished combatant and tactician."
+    },
+    {
+      "id": "ultron_01",
+      "question": "What is Hank Pym's connection to Ultron?",
+      "reference": "Hank Pym created Ultron, basing the robot's brain patterns on his own."
+    },
+    {
+      "id": "vision_01",
+      "question": "When did the original Vision join the Avengers, and which teams was he part of?",
+      "reference": "The original Vision joined in Avengers #58 (November 1968). The roster lists Avengers, West Coast Avengers and Avengers A.I. among his teams."
+    },
+    {
+      "id": "avengers_01",
+      "question": "Name some Avengers who joined during the 1980s.",
+      "reference": "Examples listed in the Earth-616 roster include Wonder Man, Tigra, She-Hulk, Monica Rambeau, War Machine, Namor, Starfox, the Thing, U.S. Agent and Quasar."
+    },
+    {
+      "id": "abstain_01",
+      "question": "What is Peter Parker's blood type?",
+      "reference": "The indexed context does not specify Peter Parker's blood type, so the system should abstain rather than guess."
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "run_metadata": {
+    "run_at_utc": "2027-01-01T09:03:18.583548+00:00",
+    "dataset": "OdinForce Marvel and DC Generation Benchmark",
+    "dataset_version": 1,
+    "llm_model": "gemini/gemini-3.5-flash-lite",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "retrieval_limit": 5,
+    "metric_concurrency": 2,
+    "evaluation_framework": "ragas-0.4-collections"
+  },
+  "question_count": 5,
+  "aggregate_metrics": {
+    "faithfulness": {
+      "mean": 1.0,
+      "scored_questions": 3
+    },
+    "answer_relevancy": {
+      "mean": 0.8231744299566114,
+      "scored_questions": 4
+    },
+    "context_precision": {
+      "mean": 0.6733333333134721,
+      "scored_questions": 5
+    },
+    "context_recall": {
+      "mean": 0.8,
+      "scored_questions": 5
+    },
+    "factual_correctness": {
+      "mean": null,
+      "scored_questions": 0
+    }
+  },
+  "results": [
+    {
+      "id": "spider_01",
+      "question": "Who is Spider-Man and what is his real name?",
+      "reference": "Spider-Man is a Marvel superhero whose civilian identity is Peter Parker.",
+      "answer": "Spider-Man is a Marvel superhero [Source 1]. His real name is Peter Parker [Source 1, Source 2].",
+      "answer_valid": true,
+      "answer_status": "generated",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": null,
+          "status": "error",
+          "error": "InstructorRetryException: Error code: 503 - [{'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}]",
+          "duration_seconds": 20.66
+        },
+        "answer_relevancy": {
+          "score": 0.9512759716618434,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 32.37
+        },
+        "context_precision": {
+          "score": 0.9166666666361111,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 65.55
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 39.14
+        },
+        "factual_correctness": {
+          "score": null,
+          "status": "error",
+          "error": "TypeError: FactualCorrectness.ascore() got an unexpected keyword argument 'user_input'",
+          "duration_seconds": 39.15
+        }
+      }
+    },
+    {
+      "id": "spider_02",
+      "question": "How did Peter Parker gain his superpowers?",
+      "reference": "Peter Parker gained spider-like abilities after being bitten by a radioactive spider.",
+      "answer": "I couldn't provide an answer with verifiable citations from the available context. Please try rephrasing the question or consult the indexed sources directly.",
+      "answer_valid": false,
+      "answer_status": "citation_rejected",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": null,
+          "status": "skipped",
+          "reason": "answer_failed_citation_validation"
+        },
+        "answer_relevancy": {
+          "score": null,
+          "status": "skipped",
+          "reason": "answer_failed_citation_validation"
+        },
+        "factual_correctness": {
+          "score": null,
+          "status": "skipped",
+          "reason": "answer_failed_citation_validation"
+        },
+        "context_precision": {
+          "score": 0.94999999997625,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 43.29
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 13.03
+        }
+      }
+    },
+    {
+      "id": "batman_01",
+      "question": "Who is Batman, and what is his real name?",
+      "reference": "Batman is a DC superhero whose secret identity is Bruce Wayne.",
+      "answer": "Batman is an iconic fictional character who has dedicated his life to a war on all criminals in the name of his murdered parents [Source 2]. He is a self-made Super Hero who trained his body and mind to near physical perfection, developed advanced technology, and assembled teams like the Justice League, the Outsiders, and Batman Incorporated [Source 2]. By day, he is a playboy billionaire and the CEO of Wayne Enterprises, and by night, he fights crime in Gotham City [Source 2, Source 4]. His real name (alias/alter ego) is Bruce Wayne [Source 4].",
+      "answer_valid": true,
+      "answer_status": "generated",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 26.72
+        },
+        "answer_relevancy": {
+          "score": 0.8020419890626543,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 40.04
+        },
+        "context_precision": {
+          "score": 0.499999999975,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 79.75
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 46.97
+        },
+        "factual_correctness": {
+          "score": null,
+          "status": "error",
+          "error": "TypeError: FactualCorrectness.ascore() got an unexpected keyword argument 'user_input'",
+          "duration_seconds": 46.97
+        }
+      }
+    },
+    {
+      "id": "ironman_01",
+      "question": "Who is Iron Man and what is his real name?",
+      "reference": "Iron Man is a Marvel superhero whose real name is Tony Stark.",
+      "answer": "Based on the provided evidence, Iron Man's real name is Tony Stark [Source 3, Source 4, Source 5]. Robert Downey Jr. portrayed the character in the Marvel Cinematic Universe starting with the 2008 film *Iron Man* [Source 5].",
+      "answer_valid": true,
+      "answer_status": "generated",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 31.67
+        },
+        "answer_relevancy": {
+          "score": 0.8699253354389461,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 42.47
+        },
+        "context_precision": {
+          "score": 0.99999999998,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 103.97
+        },
+        "context_recall": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 53.13
+        },
+        "factual_correctness": {
+          "score": null,
+          "status": "error",
+          "error": "TypeError: FactualCorrectness.ascore() got an unexpected keyword argument 'user_input'",
+          "duration_seconds": 53.13
+        }
+      }
+    },
+    {
+      "id": "comparison_01",
+      "question": "Compare Iron Man and Batman. Who are they, and how do they use technology?",
+      "reference": "Iron Man is Tony Stark and Batman is Bruce Wayne. Both use intelligence and technology; Iron Man is known for powered armor, while Batman uses specialized equipment and tactical skills. The answer should distinguish their approaches and avoid unsupported details.",
+      "answer": "Based on the provided evidence, there is information detailing Iron Man's character and his use of technology [Source 1]. However, the provided text does not contain any information about Batman. Therefore, the evidence is insufficient to provide a comparison between Iron Man and Batman. \n\nRegarding Iron Man, he is a character whose stories frequently explore technology and its influence on society, portraying him as a technological marvel since his earliest appearances [Source 1]. He uses technology both as a weapons manufacturer and as Iron Man to explore issues such as progress, the misuse of technology, cybernetics, automation versus human oversight, and the incorporation of new technologies into public and military use [Source 1]. His engineering talent is central to his heroism, allowing him to use technology to alter the natural world and grant himself powers like flight, which he created himself in a transcendental fashion [Source 1]. Additionally, his use of futuristic technology, such as augmented reality interfaces in his helmet's heads-up display, has influenced public awareness and the public image of how these technologies might develop [Source 4].",
+      "answer_valid": true,
+      "answer_status": "generated",
+      "source_count": 5,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 33.09
+        },
+        "answer_relevancy": {
+          "score": 0.6694544236630016,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 46.19
+        },
+        "context_precision": {
+          "score": 0.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 89.94
+        },
+        "context_recall": {
+          "score": 0.0,
+          "reason": null,
+          "status": "scored",
+          "duration_seconds": 59.11
+        },
+        "factual_correctness": {
+          "score": null,
+          "status": "error",
+          "error": "TypeError: FactualCorrectness.ascore() got an unexpected keyword argument 'user_input'",
+          "duration_seconds": 59.11
+        }
+      }
+    }
+  ]
+}
