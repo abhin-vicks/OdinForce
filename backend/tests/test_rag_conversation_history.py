@@ -10,6 +10,23 @@ from backend.services import rag
 
 class TestRagConversationHistory(unittest.IsolatedAsyncioTestCase):
 
+    def setUp(self):
+        # These tests isolate conversation handling from the new retrieval stages.
+        self.expansion_patcher = patch(
+            "backend.services.rag.expand_search_queries",
+            new_callable=AsyncMock,
+            side_effect=lambda query, **kwargs: [query],
+        )
+        self.rerank_patcher = patch(
+            "backend.services.rag.rerank_chunks",
+            new_callable=AsyncMock,
+            side_effect=lambda query, points, **kwargs: (points, {}),
+        )
+        self.expansion_patcher.start()
+        self.rerank_patcher.start()
+        self.addCleanup(self.expansion_patcher.stop)
+        self.addCleanup(self.rerank_patcher.stop)
+
     def create_search_result(self, text="Spider-Man is Peter Parker."):
         return SimpleNamespace(
             id=uuid.uuid4(),
@@ -221,6 +238,78 @@ class TestRagConversationHistory(unittest.IsolatedAsyncioTestCase):
 
             mock_generate.assert_not_awaited()
 
+
+
+    async def test_expanded_searches_are_deduplicated_and_reranked_before_generation(self):
+        first = self.create_search_result("First candidate passage.")
+        duplicate = self.create_search_result("Duplicate candidate passage.")
+        third = self.create_search_result("Third candidate passage.")
+        fourth = self.create_search_result("Fourth candidate passage.")
+        scores = {str(third.id): 0.95, str(first.id): 0.82}
+        test_settings = SimpleNamespace(
+            RAG_BLOCK_PROMPT_INJECTION=True,
+            RAG_REQUIRE_CITATIONS=True,
+            RAG_QUERY_EXPANSION_ENABLED=True,
+            RAG_QUERY_EXPANSION_COUNT=2,
+            RAG_RERANKER_ENABLED=True,
+            RAG_RERANKER_MODEL="test-cross-encoder",
+            RAG_RERANK_CANDIDATE_MULTIPLIER=3,
+        )
+
+        with (
+            patch("backend.services.rag.get_settings", return_value=test_settings),
+            patch(
+                "backend.services.rag.rewrite_search_query",
+                new_callable=AsyncMock,
+                return_value="standalone question",
+            ),
+            patch(
+                "backend.services.rag.expand_search_queries",
+                new_callable=AsyncMock,
+                return_value=["standalone question", "alternative one", "alternative two"],
+            ) as mock_expand,
+            patch(
+                "backend.services.rag.search_chunks",
+                new_callable=AsyncMock,
+                side_effect=[[first, duplicate], [duplicate, third], [fourth]],
+            ) as mock_search,
+            patch(
+                "backend.services.rag.rerank_chunks",
+                new_callable=AsyncMock,
+                return_value=([third, first], scores),
+            ) as mock_rerank,
+            patch(
+                "backend.services.rag.generate_response",
+                new_callable=AsyncMock,
+                return_value="Third fact [Source 1]. First fact [Source 2].",
+            ),
+        ):
+            result = await rag.answer_question(
+                qdrant=object(),
+                question="User question",
+                embedding_service=object(),
+                retrieval_limit=5,
+            )
+
+        mock_expand.assert_awaited_once()
+        assert mock_search.await_count == 3
+        assert [call.kwargs["query"] for call in mock_search.await_args_list] == [
+            "standalone question",
+            "alternative one",
+            "alternative two",
+        ]
+        assert all(call.kwargs["limit"] == 15 for call in mock_search.await_args_list)
+        mock_rerank.assert_awaited_once()
+        rerank_query, rerank_candidates = mock_rerank.await_args.args[:2]
+        assert rerank_query == "standalone question"
+        assert {str(point.id) for point in rerank_candidates} == {
+            str(first.id), str(duplicate.id), str(third.id), str(fourth.id)
+        }
+        assert [source["chunk_id"] for source in result["sources"]] == [
+            str(third.id), str(first.id)
+        ]
+        assert result["sources"][0]["rerank_score"] == 0.95
+        assert result["sources"][1]["rerank_score"] == 0.82
 
 if __name__ == "__main__":
     unittest.main()

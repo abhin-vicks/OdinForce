@@ -100,6 +100,14 @@ class Settings(BaseSettings):
     RAG_BLOCK_PROMPT_INJECTION: bool = True
     RAG_REQUIRE_CITATIONS: bool = True
 
+    # Retrieval quality improvements. Query expansion uses the configured
+    # LLM; cross-encoder reranking runs locally on CPU after Qdrant retrieval.
+    RAG_QUERY_EXPANSION_ENABLED: bool = True
+    RAG_QUERY_EXPANSION_COUNT: int = Field(default=2, ge=1, le=3)
+    RAG_RERANKER_ENABLED: bool = True
+    RAG_RERANKER_MODEL: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    RAG_RERANK_CANDIDATE_MULTIPLIER: int = Field(default=3, ge=1, le=10)
+
     # Ragas evaluator configuration (evaluation extra only).
     RAGAS_LLM_MODEL: str | None = None
     RAGAS_LLM_API_BASE: str | None = None

@@ -7,6 +7,8 @@ from qdrant_client import AsyncQdrantClient
 from backend.ingestion.embeddings import EmbeddingService
 from backend.llm.client import generate_response
 from backend.services.query_rewriter import rewrite_search_query
+from backend.services.query_expander import expand_search_queries
+from backend.services.reranker import rerank_chunks
 from backend.services.vector_store import search_chunks
 from backend.config import get_settings
 from backend.observability.tracing import capture_content, observation
@@ -82,26 +84,121 @@ async def _answer_question_impl(
     if redis is not None:
         rewrite_kwargs.update(redis=redis, inference_tier=inference_tier)
     search_query = await rewrite_search_query(**rewrite_kwargs)
-    await _emit(progress_callback, "understanding", "Understanding question", "Question context is ready for retrieval.", "completed")
-    await _emit(progress_callback, "retrieval", "Searching universe knowledge", "Searching indexed Marvel and DC content for relevant passages.", "running")
+    search_queries = [search_query]
+    if settings.RAG_QUERY_EXPANSION_ENABLED:
+        expansion_kwargs = {
+            "query": search_query,
+            "expansion_count": settings.RAG_QUERY_EXPANSION_COUNT,
+        }
+        if redis is not None:
+            expansion_kwargs.update(redis=redis, inference_tier=inference_tier)
+        search_queries = await expand_search_queries(**expansion_kwargs)
 
-    logger.info("Retrieving chunks: query_characters=%d limit=%d", len(search_query), retrieval_limit)
+    # Keep the standalone rewritten question as the relevance query for the
+    # cross-encoder. Expanded variants broaden candidate recall, not answer intent.
+    search_queries = list(dict.fromkeys(query.strip() for query in search_queries if query.strip()))
+    if not search_queries:
+        search_queries = [search_query]
+
+    candidate_multiplier = (
+        settings.RAG_RERANK_CANDIDATE_MULTIPLIER
+        if settings.RAG_RERANKER_ENABLED or settings.RAG_QUERY_EXPANSION_ENABLED
+        else 1
+    )
+    candidate_limit = max(retrieval_limit, retrieval_limit * candidate_multiplier)
+    await _emit(
+        progress_callback,
+        "understanding",
+        "Understanding question",
+        f"Prepared {len(search_queries)} search quer{'y' if len(search_queries) == 1 else 'ies'} for retrieval.",
+        "completed",
+    )
+    await _emit(
+        progress_callback,
+        "retrieval",
+        "Searching universe knowledge",
+        f"Searching indexed Marvel and DC content with up to {candidate_limit} candidates per query.",
+        "running",
+    )
+
+    logger.info(
+        "Retrieving chunks: query_count=%d candidate_limit=%d final_limit=%d reranker_enabled=%s",
+        len(search_queries),
+        candidate_limit,
+        retrieval_limit,
+        settings.RAG_RERANKER_ENABLED,
+    )
+    candidate_by_id = {}
+    rerank_scores: dict[str, float] = {}
     with observation(
         name="vector-retrieval",
         as_type="retriever",
-        input=(search_query if capture_content() else {"query_characters": len(search_query)}),
-        metadata={"limit": retrieval_limit},
+        input=(
+            {"queries": search_queries}
+            if capture_content()
+            else {
+                "query_count": len(search_queries),
+                "query_characters": [len(query) for query in search_queries],
+            }
+        ),
+        metadata={
+            "limit": retrieval_limit,
+            "candidate_limit_per_query": candidate_limit,
+            "query_expansion_enabled": settings.RAG_QUERY_EXPANSION_ENABLED,
+            "reranker_enabled": settings.RAG_RERANKER_ENABLED,
+            "reranker_model": settings.RAG_RERANKER_MODEL if settings.RAG_RERANKER_ENABLED else None,
+        },
     ) as retrieval_observation:
-        search_results = await search_chunks(
-            qdrant=qdrant,
-            query=search_query,
-            embedding_service=embedding_service,
-            limit=retrieval_limit,
-        )
+        for candidate_query in search_queries:
+            query_results = await search_chunks(
+                qdrant=qdrant,
+                query=candidate_query,
+                embedding_service=embedding_service,
+                limit=candidate_limit,
+            )
+            for point in query_results:
+                point_id = str(point.id)
+                current = candidate_by_id.get(point_id)
+                point_score = (
+                    float(point.score)
+                    if point.score is not None
+                    else float("-inf")
+                )
+                current_score = (
+                    float(current.score)
+                    if current is not None and current.score is not None
+                    else float("-inf")
+                )
+                if current is None or point_score > current_score:
+                    candidate_by_id[point_id] = point
+
+        candidate_results = list(candidate_by_id.values())
+        if settings.RAG_RERANKER_ENABLED and candidate_results:
+            search_results, rerank_scores = await rerank_chunks(
+                search_query,
+                candidate_results,
+                model_name=settings.RAG_RERANKER_MODEL,
+            )
+        else:
+            search_results = sorted(
+                candidate_results,
+                key=lambda point: (
+                    float(point.score)
+                    if point.score is not None
+                    else float("-inf")
+                ),
+                reverse=True,
+            )
+
+        # The answer generator only receives the final requested number of
+        # passages, ordered by cross-encoder relevance when reranking succeeds.
+        search_results = search_results[:retrieval_limit]
         if retrieval_observation is not None:
             retrieval_observation.update(
                 output={
+                    "candidate_count": len(candidate_results),
                     "result_count": len(search_results),
+                    "query_count": len(search_queries),
                     "document_ids": list(dict.fromkeys(
                         (point.payload or {}).get("document_id")
                         for point in search_results
@@ -109,13 +206,25 @@ async def _answer_question_impl(
                     )),
                 },
                 metadata={
-                    "top_scores": [
+                    "top_vector_scores": [
                         float(point.score) for point in search_results[:5]
                         if point.score is not None
-                    ]
+                    ],
+                    "top_rerank_scores": [
+                        rerank_scores[str(point.id)]
+                        for point in search_results[:5]
+                        if str(point.id) in rerank_scores
+                    ],
+                    "reranking_applied": bool(rerank_scores),
                 },
             )
-    await _emit(progress_callback, "retrieval", "Searching universe knowledge", f"Vector search returned {len(search_results)} candidate passages.", "completed")
+    await _emit(
+        progress_callback,
+        "retrieval",
+        "Searching universe knowledge",
+        f"Found {len(candidate_results)} unique candidates and selected {len(search_results)} passages after reranking.",
+        "completed",
+    )
 
     if not search_results:
         logger.warning("RAG retrieval returned no results")
@@ -144,6 +253,7 @@ async def _answer_question_impl(
             "document_id": payload.get("document_id"),
             "chunk_index": payload.get("chunk_index"),
             "score": point.score,
+            "rerank_score": rerank_scores.get(str(point.id)),
             "text": chunk_text,
             "document_title": payload.get("document_title"),
             "source_uri": payload.get("source_uri"),
