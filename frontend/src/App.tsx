@@ -23,7 +23,25 @@ import {
 } from './services/chat'
 
 function App() {
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => !window.matchMedia('(max-width: 640px)').matches,
+  )
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 640px)')
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setSidebarOpen(!event.matches)
+    }
+
+    mediaQuery.addEventListener('change', handleViewportChange)
+    return () => mediaQuery.removeEventListener('change', handleViewportChange)
+  }, [])
+
+  const closeMobileSidebar = () => {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      setSidebarOpen(false)
+    }
+  }
   const [messages, setMessages] = useState<ChatMessageData[]>([])
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -174,15 +192,26 @@ function App() {
   const handleSuggestionClick = (question: string) => { void handleSendMessage(question) }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-collapsed'}`}>
       {session && (
         <Sidebar
+          isOpen={sidebarOpen}
           conversations={conversations}
           activeConversationId={conversationId}
           session={session}
           onNewChat={handleNewChat}
           onSelectConversation={handleSelectConversation}
           onAccountClick={() => setAuthOpen(true)}
+          onClose={closeMobileSidebar}
+        />
+      )}
+
+      {session && sidebarOpen && (
+        <button
+          className="sidebar-backdrop"
+          type="button"
+          aria-label="Close sidebar"
+          onClick={closeMobileSidebar}
         />
       )}
 

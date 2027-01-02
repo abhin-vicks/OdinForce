@@ -10,21 +10,25 @@ import {
 import type { AuthSession, ConversationSummary } from '../../services/chat'
 
 interface SidebarProps {
+  isOpen: boolean
   conversations: ConversationSummary[]
   activeConversationId: string | null
   session: AuthSession
   onNewChat: () => void
   onSelectConversation: (conversationId: string) => void
   onAccountClick: () => void
+  onClose: () => void
 }
 
 function Sidebar({
+  isOpen,
   conversations,
   activeConversationId,
   session,
   onNewChat,
   onSelectConversation,
   onAccountClick,
+  onClose,
 }: SidebarProps) {
   const profileName = session.is_guest
     ? 'Guest session'
@@ -34,7 +38,12 @@ function Sidebar({
     : session.email || 'Signed in'
 
   return (
-    <aside className="sidebar">
+    <aside
+      className="sidebar"
+      id="odinforce-sidebar"
+      aria-hidden={!isOpen}
+      inert={!isOpen}
+    >
       <div className="sidebar-brand">
         <div className="brand-mark">
           <Zap size={24} strokeWidth={2.4} fill="currentColor" />
@@ -46,7 +55,14 @@ function Sidebar({
       </div>
 
       <div className="sidebar-section">
-        <button className="sidebar-action active" onClick={onNewChat}>
+        <button
+          className="sidebar-action active"
+          onClick={() => {
+            onNewChat()
+            onClose()
+          }}
+          type="button"
+        >
           <Plus size={17} />
           <span>New conversation</span>
         </button>
@@ -68,8 +84,12 @@ function Sidebar({
               <button
                 className={`conversation-item ${activeConversationId === conversation.id ? 'selected' : ''}`}
                 key={conversation.id}
-                onClick={() => onSelectConversation(conversation.id)}
+                onClick={() => {
+                  onSelectConversation(conversation.id)
+                  onClose()
+                }}
                 title={conversation.title}
+                type="button"
               >
                 <MessageSquare size={15} />
                 <span>{conversation.title}</span>
@@ -85,7 +105,14 @@ function Sidebar({
           <span>Settings</span>
         </button>
 
-        <button className="user-profile" onClick={onAccountClick} type="button">
+        <button
+          className="user-profile"
+          onClick={() => {
+            onAccountClick()
+            onClose()
+          }}
+          type="button"
+        >
           <div className="avatar">
             {session.is_guest ? <UserRound size={17} /> : <span>{(session.display_name || session.email || 'U').slice(0, 1).toUpperCase()}</span>}
           </div>

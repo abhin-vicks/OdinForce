@@ -4,6 +4,8 @@
 ========================================= */
 
 .app-shell {
+  position: relative;
+  isolation: isolate;
   display: flex;
   width: 100%;
   height: 100vh;
@@ -49,10 +51,23 @@
   flex: 0 0 260px;
   flex-direction: column;
   width: 260px;
+  min-width: 0;
   height: 100%;
   padding: 24px 16px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: #101119;
   border-right: 1px solid var(--border-subtle);
+  transition:
+    flex-basis 220ms ease,
+    width 220ms ease,
+    padding 220ms ease,
+    border-width 220ms ease,
+    opacity 160ms ease;
+}
+
+.sidebar-backdrop {
+  display: none;
 }
 
 .sidebar-brand {
@@ -250,6 +265,8 @@
 ========================================= */
 
 .app-header {
+  position: relative;
+  z-index: 40;
   display: flex;
   flex: 0 0 68px;
   align-items: center;
@@ -762,12 +779,51 @@
   }
 }
 
+@media (min-width: 641px) {
+  .app-shell.sidebar-collapsed .sidebar {
+    flex-basis: 0;
+    width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-right-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 @media (max-width: 640px) {
   .sidebar {
     position: absolute;
-    z-index: 10;
+    top: 58px;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
     width: 260px;
+    height: auto;
+    flex: 0 0 260px;
+    transform: translateX(-100%);
+    pointer-events: none;
+    transition: transform 220ms ease;
     box-shadow: 15px 0 40px rgba(0, 0, 0, 0.35);
+  }
+
+  .app-shell.sidebar-open .sidebar {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .sidebar-backdrop {
+    position: absolute;
+    top: 58px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: block;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.48);
+    border: 0;
+    cursor: pointer;
   }
 
   .app-header {

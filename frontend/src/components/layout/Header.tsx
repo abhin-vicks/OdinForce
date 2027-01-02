@@ -13,6 +13,9 @@ function Header({ sidebarOpen, onToggleSidebar }: HeaderProps) {
           className="icon-button header-menu-button"
           onClick={onToggleSidebar}
           aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          aria-expanded={sidebarOpen}
+          aria-controls="odinforce-sidebar"
+          title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
           type="button"
         >
           <PanelLeft size={19} />
